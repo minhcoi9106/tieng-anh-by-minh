@@ -1,0 +1,71 @@
+/* stats.css — màn Tiến độ (.v-stats) và Cài đặt (.v-options). Chỉ dùng biến màu chung. */
+
+/* ---------- Tiến độ ---------- */
+.v-stats .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 8px; }
+.v-stats .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.v-stats .tile b { font-family: "Patrick Hand", "Be Vietnam Pro", system-ui, sans-serif; font-size: clamp(1.875rem, 6vw, 2.625rem); line-height: 1; color: var(--ink); font-weight: 400; }
+.v-stats .tile span { color: var(--muted); font-size: 0.875rem; }
+.v-stats .tile.streak b { color: var(--grow); }
+.v-stats .section h2 { margin-top: 0; }
+.v-stats .sub-h { font-size: 1rem; margin: 16px 0 6px; }
+
+/* Lịch học dạng ô (16 tuần × 7 ngày) */
+.v-stats .heatmap { display: flex; flex-direction: column; gap: 6px; }
+.v-stats .hm-months { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); margin-left: 26px; gap: 3px; font-size: 0.8125rem; color: var(--muted); }
+.v-stats .hm-months span { white-space: nowrap; overflow: visible; }
+.v-stats .hm-body { display: flex; gap: 4px; }
+.v-stats .hm-wd { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); width: 22px; gap: 3px; font-size: 0.8125rem; color: var(--muted); }
+.v-stats .hm-wd span { display: flex; align-items: center; line-height: 1; }
+.v-stats .hm-grid { flex: 1; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.v-stats .hm-col { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.v-stats .hm-cell { display: block; aspect-ratio: 1; min-width: 0; border-radius: 3px; background: var(--grid); border: 1px solid var(--line); }
+.v-stats .hm-cell.l1 { background: color-mix(in srgb, var(--grow) 22%, var(--panel)); border-color: transparent; }
+.v-stats .hm-cell.l2 { background: color-mix(in srgb, var(--grow) 45%, var(--panel)); border-color: transparent; }
+.v-stats .hm-cell.l3 { background: color-mix(in srgb, var(--grow) 70%, var(--panel)); border-color: transparent; }
+.v-stats .hm-cell.l4 { background: var(--grow); border-color: transparent; }
+.v-stats .hm-cell.today { outline: 2px solid var(--muc); outline-offset: 1px; }
+.v-stats .hm-cell.future { background: transparent; border-color: transparent; }
+.v-stats .hm-legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+.v-stats .hm-legend .hm-cell { width: 14px; height: 14px; aspect-ratio: auto; }
+
+/* Thanh phút học và độ đúng */
+.v-stats .minbars li, .v-stats .acc li { display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px; align-items: center; gap: 8px; padding: 3px 0; }
+.v-stats .acc li { grid-template-columns: 84px minmax(0, 1fr) 44px 56px; }
+.v-stats .minbars .lbl, .v-stats .acc .lbl { font-size: 0.875rem; color: var(--muted); white-space: nowrap; }
+.v-stats .minbars li.today .lbl { color: var(--ink); font-weight: 600; }
+.v-stats .minbars .track { height: 10px; background: var(--grid); border-radius: 6px; overflow: hidden; }
+.v-stats .minbars .track i { display: block; height: 100%; background: var(--grow); border-radius: 6px; }
+.v-stats .minbars .val, .v-stats .acc .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v-stats .acc .bar.low > i { background: var(--red); }
+.v-stats .acc .muted { text-align: right; white-space: nowrap; }
+
+/* Hoạt động gần đây */
+.v-stats .events .li { gap: 8px; align-items: baseline; }
+.v-stats .events .when { color: var(--muted); font-size: 0.8125rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v-stats .events .sc { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Nhật ký nghe ngoài app */
+.v-stats .ext .li { gap: 10px; align-items: flex-start; }
+.v-stats .ext .when { color: var(--muted); font-size: 0.8125rem; white-space: nowrap; padding-top: 2px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 600px) {
+  .v-stats .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v-stats .hm-months, .v-stats .hm-grid, .v-stats .hm-col { gap: 2px; }
+  .v-stats .hm-wd { width: 20px; gap: 2px; }
+  .v-stats .hm-months { margin-left: 24px; font-size: 0.8125rem; }
+  .v-stats .acc li { grid-template-columns: 72px minmax(0, 1fr) 40px; }
+  .v-stats .acc li .muted { display: none; }
+}
+
+/* ---------- Cài đặt ---------- */
+.v-options .section h2 { margin-top: 0; }
+.v-options .field { margin-bottom: 14px; }
+.v-options .seg { flex-wrap: wrap; }
+.v-options textarea { width: 100%; }
+.v-options textarea[readonly] { font-size: 0.875rem; line-height: 1.5; background: var(--grid); }
+.v-options input[type="range"] { width: 100%; accent-color: var(--muc); }
+.v-options .notes .li { align-items: center; gap: 8px; }
+.v-options .restore { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.v-options .restore summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.v-options .btn .ic { width: 18px; height: 18px; vertical-align: -3px; }
+.v-options [hidden] { display: none !important; }

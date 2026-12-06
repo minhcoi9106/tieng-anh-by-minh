@@ -1,0 +1,89 @@
+/* words.css — Từ vựng, Thẻ từ, Học từ mới, Ôn tập, Sổ lỗi. Chỉ dùng biến màu chung trong app.css. */
+
+/* ---------- Ô số liệu ---------- */
+.v-words .vw-stats, .v-mistakes .mk-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px;
+}
+.v-mistakes .mk-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.v-words .vw-stat, .v-mistakes .mk-stat {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 2px;
+}
+.v-words .vw-stat b, .v-mistakes .mk-stat b { font-size: 1.625rem; line-height: 1.1; color: var(--muc); font-variant-numeric: tabular-nums; }
+.v-words .vw-stat span, .v-mistakes .mk-stat span { font-size: 0.8125rem; color: var(--muted); }
+.v-mistakes .mk-stat.due b { color: var(--red); }
+.v-mistakes .mk-stat.done b { color: var(--grow); }
+@media (max-width: 600px) {
+  .v-words .vw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Thêm từ, gợi ý ---------- */
+.v-words .vw-tools { margin-bottom: 22px; }
+.v-words .vw-tools h2 { margin: 0; }
+.v-words .vw-tools textarea { width: 100%; resize: vertical; min-height: 96px; }
+.v-words .vw-pend { padding-top: 4px; border-top: 1px dashed var(--line); }
+.v-words a.btn, .v-word a.btn, .v-learn a.btn, .v-review a.btn, .v-mistakes a.btn { text-decoration: none; }
+
+/* ---------- Tìm, lọc, danh sách ---------- */
+.v-words .vw-search {
+  display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--panel); padding: 0 12px; margin-bottom: 10px;
+}
+.v-words .vw-search .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.v-words .vw-search input { border: 0; background: transparent; flex: 1; min-width: 0; padding: 12px 0; outline: none; box-shadow: none; }
+.v-words .vw-search:focus-within { border-color: var(--muc); box-shadow: 0 0 0 3px var(--muc-2); }
+.v-words .vw-filters, .v-mistakes .mk-groups { margin-bottom: 8px; }
+.v-words .vw-list > li > .vw-row {
+  display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto; gap: 4px 14px; align-items: center;
+  color: inherit; text-decoration: none;
+}
+.v-words .vw-row:hover { background: var(--muc-2); }
+.v-words .vw-row.is-sus { opacity: .6; }
+.v-words .vw-w { font-weight: 600; overflow-wrap: anywhere; }
+.v-words .vw-vi { color: var(--muted); overflow-wrap: anywhere; }
+.v-words .vw-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; white-space: nowrap; }
+@media (max-width: 600px) {
+  .v-words .vw-list > li > .vw-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .v-words .vw-vi { grid-column: 1; grid-row: 2; font-size: 0.875rem; }
+  .v-words .vw-meta { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+/* Nhãn mức nhớ */
+.tag.lv-new { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.tag.lv-pending { background: transparent; border: 1px dashed var(--muted); color: var(--muted); }
+.tag.lv-learning { background: var(--red-2); color: var(--red); }
+.tag.lv-young { background: var(--muc-2); color: var(--muc); }
+.tag.lv-mature { background: var(--grow); color: var(--muc-ink); }
+
+/* Hộp chọn từ gợi ý */
+.vw-pick .li label { align-items: flex-start; width: 100%; cursor: pointer; }
+.vw-pick input[type="checkbox"] { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--muc); flex: none; }
+
+/* ---------- Thẻ từ ---------- */
+.v-word .vw-back { margin-bottom: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.v-word .vw-back .ic { width: 18px; height: 18px; }
+.v-word .wcard { margin-bottom: 16px; }
+.v-word .grid h2 { margin-top: 0; }
+.v-word .kv { row-gap: 8px; }
+.v-word .vw-actions { margin-top: 16px; }
+.v-word input, .v-word textarea { width: 100%; }
+
+/* ---------- Học từ mới ---------- */
+.v-learn .vl-chips .chip { font-weight: 600; }
+
+/* ---------- Sổ lỗi ---------- */
+.v-mistakes .mk-seg { margin-bottom: 10px; }
+.v-mistakes .mk-row { align-items: flex-start; gap: 10px; }
+.v-mistakes .mk-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.v-mistakes .mk-body p { margin: 0; }
+.v-mistakes .mk-q { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.v-mistakes .mk-given { color: var(--red); text-decoration-thickness: 2px; }
+.v-mistakes .mk-right { color: var(--ok); }
+.v-mistakes .mk-why { color: var(--ink); opacity: .85; }
+.v-mistakes .mk-row.is-fixed { opacity: .65; }
+.v-mistakes .mk-row.is-fixed .mk-right::after { content: " ✓"; color: var(--grow); }
+.v-mistakes .mk-del { flex: none; color: var(--muted); }
+.v-mistakes .mk-del .ic { width: 18px; height: 18px; }
+
+/* ---------- Ô trống ---------- */
+.v-review .empty p, .v-learn .empty p, .v-mistakes .empty p { margin: 0; }

@@ -1,0 +1,67 @@
+/* css/extras.css — tính năng thêm v2 (js/extras.js). Chỉ dùng biến màu chung, không màu cứng. */
+
+/* ---------- Chuỗi mềm ---------- */
+button.meter.x-streak { font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--ink); cursor: pointer; }
+button.meter.x-streak:hover { border-color: var(--grow); }
+button.meter.x-streak:focus-visible { outline: 2px solid var(--muc); outline-offset: 2px; }
+.x-daynote { margin: 6px 2px 10px; color: var(--muted); }
+
+.x-streak-info .x-big { font-size: 1.0625rem; margin: 0 0 10px; }
+.x-streak-info .x-big b { font-family: "Patrick Hand", "Be Vietnam Pro", system-ui, sans-serif; font-size: 2.25rem; font-weight: 400; color: var(--grow); margin-right: 4px; }
+.x-rules { margin: 12px 0; padding-left: 20px; display: grid; gap: 4px; }
+.x-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 360px; }
+.x-wd { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.x-wd i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line); background: var(--panel); color: var(--muc-ink); }
+.x-wd i .ic { width: 18px; height: 18px; }
+.x-wd small { font-size: 0.75rem; color: var(--muted); }
+.x-wd.done i { background: var(--grow); border-color: var(--grow); }
+.x-wd.today i { border: 2px dashed var(--muc); }
+.x-wd.off i { background: var(--grid); border-style: dotted; color: var(--muted); font-weight: 700; }
+.x-wd.future i { opacity: 0.45; }
+
+/* ---------- Tóm tắt tuần ---------- */
+.x-weekcard h2 { margin: 0; }
+.x-weekcard { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.x-wsum { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.x-wsum span { white-space: nowrap; }
+.x-wsum b { font-family: "Patrick Hand", "Be Vietnam Pro", system-ui, sans-serif; font-size: 1.375rem; font-weight: 400; color: var(--ink); }
+.x-tip { margin: 0; padding: 8px 12px; border-radius: var(--r); background: var(--muc-2); color: var(--ink); }
+.x-wtable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.x-wtable th, .x-wtable td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.x-wtable thead th { font-size: 0.8125rem; color: var(--muted); font-weight: 600; }
+.x-wtable tbody th { text-align: left; font-weight: 500; color: var(--muted); }
+.x-wtable td b { color: var(--ink); }
+.x-weeksec .x-tip { margin-top: 10px; }
+.v-stats .tile.x-tile { position: relative; }
+.v-stats .tile .x-tile-btn { align-self: flex-start; min-height: 40px; padding: 0 12px; margin-top: 4px; font-size: 0.8125rem; }
+
+/* ---------- Ôn nhanh ---------- */
+.x-quick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--r); background: var(--panel); }
+.x-quick .grow { min-width: 180px; }
+
+/* ---------- Nói theo ---------- */
+.x-shadow-cta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+.x-shadow-cta p { margin: 2px 0 0; }
+.x-shadow-cta .grow { min-width: 200px; }
+.x-shadow { display: flex; flex-direction: column; gap: 10px; }
+.x-shadow .x-line { font-size: 1.25rem; line-height: 1.5; margin: 4px 0 0; }
+.x-shadow .vi { margin: 0; }
+.x-ok { color: var(--ok); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ok) 45%, transparent); text-underline-offset: 3px; }
+.x-miss { color: var(--red); background: var(--red-2); border-radius: 4px; padding: 0 2px; }
+.x-ctrl { gap: 8px; }
+.x-mic.rec { background: var(--red); border-color: var(--red); color: var(--muc-ink); animation: x-pulse 1.2s ease-in-out infinite; }
+@keyframes x-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--red) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .x-mic.rec { animation: none; } }
+.x-res { min-height: 52px; }
+.x-score { margin: 0 0 2px; }
+.x-score b { font-family: "Patrick Hand", "Be Vietnam Pro", system-ui, sans-serif; font-size: 1.5rem; font-weight: 400; }
+.x-score.ok b { color: var(--ok); }
+.x-score.mid b { color: var(--warn); }
+.x-score.low b { color: var(--red); }
+.x-nav { margin-top: 4px; }
+.x-done { color: var(--muted); }
+
+@media (max-width: 420px) {
+  .x-shadow .x-line { font-size: 1.125rem; }
+  .x-quick .btn { width: 100%; }
+}

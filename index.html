@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; connect-src 'self' https: blob: data:; frame-src https://tieng-anh-by-minh.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex, nofollow">
+<meta name="app-build" content="f1d8f65344f9">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="TA by Minh">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiếng Anh by Minh</title>
+<meta name="theme-color" content="#f8f3e9">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icons/icon.svg?v=27bed66044" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png?v=ca0874ed33" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=5cbf2d8b34">
+<script src="js/theme.js?v=949356ebf2"></script>
+<link rel="stylesheet" href="css/fonts.css?v=d1f8b9ba03">
+<link rel="stylesheet" href="css/app.css?v=161e7de17a">
+<link rel="stylesheet" href="css/words.css?v=5a63fd233a">
+<link rel="stylesheet" href="css/grammar.css?v=fcc318aa53">
+<link rel="stylesheet" href="css/listen.css?v=d53d34a794">
+<link rel="stylesheet" href="css/stats.css?v=218c6f5363">
+<link rel="stylesheet" href="css/keys.css?v=b2fbdad221">
+<link rel="stylesheet" href="css/cloud.css?v=a691aaed97">
+<link rel="stylesheet" href="css/extras.css?v=521c534f0b">
+</head>
+<body>
+<div id="boot" class="boot" role="status">
+  <div class="boot-mark hand">Tiếng Anh by Minh</div>
+  <p class="muted">Đang mở…</p>
+</div>
+
+<div id="shell" class="shell" hidden>
+  <nav class="side" aria-label="Mục chính">
+    <a class="brand" href="#today" aria-label="Tiếng Anh by Minh, về Hôm nay"><img src="icons/icon.svg?v=27bed66044" alt="" width="40" height="40"><span class="hand">Tiếng Anh<small>by Minh</small></span></a>
+    <ul class="side-nav">
+      <li><a href="#today" data-nav="today">Hôm nay</a></li>
+      <li><a href="#words" data-nav="words">Từ vựng</a></li>
+      <li><a href="#grammar" data-nav="grammar">Ngữ pháp</a></li>
+      <li><a href="#listen" data-nav="listen">Nghe</a></li>
+      <li><a href="#mistakes" data-nav="mistakes">Sổ lỗi</a></li>
+      <li><a href="#stats" data-nav="stats">Tiến độ</a></li>
+      <li><a href="#options" data-nav="options">Cài đặt</a></li>
+    </ul>
+    <p class="save-status small" data-save>Đang mở…</p>
+  </nav>
+
+  <main id="view" class="main" tabindex="-1"></main>
+
+  <nav class="tabbar" aria-label="Mục chính">
+    <a href="#today" data-nav="today"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Hôm nay</span></a>
+    <a href="#words" data-nav="words"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/></svg><span>Từ vựng</span></a>
+    <a href="#grammar" data-nav="grammar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg><span>Ngữ pháp</span></a>
+    <a href="#listen" data-nav="listen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span>Nghe</span></a>
+    <button type="button" data-more aria-expanded="false" aria-controls="more-sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/></svg><span>Thêm</span></button>
+  </nav>
+  <div id="more-sheet" class="sheet" hidden>
+    <div class="sheet-card" role="menu" aria-label="Mục khác">
+      <a href="#mistakes" data-nav="mistakes" role="menuitem">Sổ lỗi</a>
+      <a href="#stats" data-nav="stats" role="menuitem">Tiến độ</a>
+      <a href="#options" data-nav="options" role="menuitem">Cài đặt</a>
+      <p class="save-status small" data-save></p>
+    </div>
+  </div>
+</div>
+
+<script src="js/util.js?v=5cd2a052af"></script>
+<script src="js/content.js?v=26ad68ba75"></script>
+<script src="js/keys.js?v=b21768201c"></script>
+<script src="js/gemini.js?v=2e1442eba0"></script>
+<script src="js/store.js?v=432a833ad7"></script>
+<script src="js/firebase-config.js?v=59559725e7"></script>
+<script src="js/cloud.js?v=fea12758c9"></script>
+<script src="js/srs.js?v=77d3c992e1"></script>
+<script src="js/ai.js?v=6ebf917ad2"></script>
+<script src="js/audio-cache.js?v=5a69f4b9e3"></script>
+<script src="js/speech.js?v=753c491770"></script>
+<script src="js/domain.js?v=e34df5ad47"></script>
+<script src="js/runner.js?v=4e5880fa13"></script>
+<script src="js/views/today.js?v=28ffa02f9f"></script>
+<script src="js/views/words.js?v=22c983f052"></script>
+<script src="js/views/mistakes.js?v=d7628f755f"></script>
+<script src="js/views/grammar.js?v=c4902c328e"></script>
+<script src="js/views/listen.js?v=1564af6d03"></script>
+<script src="js/views/stats.js?v=8a64e57f4d"></script>
+<script src="js/views/options.js?v=1a47605ffa"></script>
+<script src="js/report.js?v=95d3371ec6"></script>
+<script src="js/views/connect.js?v=7893878b03"></script>
+<script src="js/views/login.js?v=18f2e8928a"></script>
+<script src="js/extras.js?v=f4ad1e064c"></script>
+<script src="js/main.js?v=0055a93c75"></script>
+</body>
+</html>

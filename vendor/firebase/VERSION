@@ -1,0 +1,7 @@
+firebase@13.4.0 (npm pack firebase, 2026-12-06). Giấy phép: Apache-2.0 (https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE).
+Chỉ dùng bản compat (UMD) để app nạp như script thường; đã bỏ dòng sourceMappingURL.
+Tải bản mới: npm pack firebase → copy 3 file *-compat.js vào đây, sửa số phiên bản ở dòng đầu.
+
+f1f48d4e4bbdfd2d987202d5561356e1760dac28f2646f7fe836a533e6703d0f  firebase-app-compat.js
+f7ded30870bd40a5fa8623ce9e7e58f50d71c8aa5c2e844b218dce23e07acc7c  firebase-auth-compat.js
+5a1af0d36ccecea2e4234834cd273c90e0b73d5aa3502c6aa1b48e8f3b1e0eff  firebase-firestore-compat.js

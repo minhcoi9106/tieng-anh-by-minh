@@ -1,0 +1,33 @@
+/* css/keys.css — màn "Khoá AI" (#connect). Chỉ dùng biến màu chung (xem CONTRACT.md / V2.md). */
+.v-keys .kx-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.v-keys .kx-row { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; background: var(--panel); }
+.v-keys .kx-row.is-off { opacity: .72; }
+.v-keys .kx-main { display: flex; gap: 10px; align-items: flex-start; }
+.v-keys .kx-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--muc-2); color: var(--muc); font-weight: 700; font-size: .875rem; }
+.v-keys .kx-info { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.v-keys .kx-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.v-keys .kx-label { overflow-wrap: anywhere; }
+.v-keys .kx-tail { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .875rem; color: var(--muted); }
+.v-keys .kx-model { overflow-wrap: anywhere; }
+.v-keys .kx-st { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8125rem; font-weight: 600; border: 1px solid var(--line); }
+.v-keys .kx-st.ok { color: var(--ok); border-color: var(--ok); }
+.v-keys .kx-st.cool { color: var(--warn); border-color: var(--warn); }
+.v-keys .kx-st.bad { color: var(--red); border-color: var(--red); background: var(--red-2); }
+.v-keys .kx-st.off { color: var(--muted); }
+.v-keys .kx-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-left: 38px; }
+.v-keys .kx-actions .btn { min-height: 44px; }
+.v-keys .kx-out:empty { display: none; }
+.v-keys .kx-out { margin: 8px 0 0; padding-left: 38px; }
+.v-keys .kx-out.ok { color: var(--ok); }
+.v-keys .kx-out.bad { color: var(--red); }
+.v-keys .kx-tip { background: var(--muc-2); border-radius: var(--r); padding: 10px 12px; margin: 0 0 12px; }
+.v-keys .kx-form .kx-label-in { flex: 1 1 200px; font-family: inherit; }
+.v-keys .kx-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.v-keys .kx-oform { display: grid; gap: 10px; margin-top: 8px; }
+.v-keys .kx-oform input { width: 100%; min-width: 0; }
+.v-keys .kx-oform .btn { justify-self: start; }
+@media (max-width: 480px) {
+  .v-keys .kx-actions, .v-keys .kx-out { padding-left: 0; }
+  .v-keys .kx-actions .btn { flex: 1 1 auto; }
+}

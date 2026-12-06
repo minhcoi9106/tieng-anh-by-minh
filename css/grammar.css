@@ -1,0 +1,83 @@
+/* grammar.css — Lộ trình ngữ pháp (#grammar) và trang bài (#unit-<id>). Chỉ dùng biến màu trong app.css. */
+
+/* ---------- Lộ trình ---------- */
+.v-grammar .g-top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; margin-bottom: 8px; }
+@media (max-width: 720px) { .v-grammar .g-top { grid-template-columns: minmax(0, 1fr); } }
+.v-grammar .g-focuscard h2 { margin: 2px 0 8px; font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.1; text-wrap: balance; }
+.v-grammar .g-focuscard .row { gap: 8px; }
+.v-grammar .g-focusbtns { margin-top: 12px; }
+.v-grammar .g-focusbtns .btn.primary { min-width: 160px; font-size: 1.0625rem; }
+.v-grammar .g-counts .row { gap: 6px; margin: 6px 0 10px; }
+.v-grammar .g-counts .chip b { margin-left: 4px; }
+.v-grammar .g-checks .li { gap: 8px; }
+
+.v-grammar .g-level { margin-top: 18px; }
+.v-grammar .g-lvhead h2 { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.v-grammar .g-lvid { font-family: var(--hand); color: var(--muc); font-size: 1.25em; }
+.v-grammar .g-lvhead p { margin: 2px 0 6px; }
+.v-grammar .g-lvbar { display: flex; align-items: center; gap: 10px; max-width: 360px; }
+.v-grammar .g-lvbar .bar { flex: 1; }
+.v-grammar .g-locked { margin: 10px 0 0 22px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); }
+
+/* Đường nối các bài như mục lục trong vở */
+.v-grammar .g-path { list-style: none; margin: 10px 0 0; padding: 0 0 0 4px; position: relative; }
+.v-grammar .g-path::before { content: ""; position: absolute; left: 13px; top: 18px; bottom: 18px; width: 2px; background: var(--line); }
+.v-grammar .g-node {
+  /* li.g-node mang class st-* (để tô chấm): huỷ kiểu "nhãn trạng thái" chung trong app.css */
+  position: relative; display: block; padding: 0 0 0 32px; background: none; border: 0; border-radius: 0;
+  font: inherit; color: inherit; white-space: normal;
+}
+.v-grammar .g-dot {
+  position: absolute; left: 4px; top: 20px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--panel); border: 2px solid var(--line); box-sizing: border-box; z-index: 1;
+}
+.v-grammar .g-node.st-learning .g-dot { border-color: var(--muc); background: var(--panel); box-shadow: inset 0 0 0 4px var(--muc-2); }
+.v-grammar .g-node.st-pending .g-dot { border-color: var(--muc); background: linear-gradient(90deg, var(--muc) 50%, var(--panel) 50%); }
+.v-grammar .g-node.st-review .g-dot { border-color: var(--red); background: var(--red-2); }
+.v-grammar .g-node.st-mastered .g-dot { border-color: var(--muc); background: var(--muc); }
+.v-grammar .g-node.is-focus .g-dot { box-shadow: 0 0 0 4px var(--muc-2); }
+
+.v-grammar .g-link {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 12px; margin: 4px 0;
+  border: 1px solid transparent; border-radius: var(--r); color: var(--ink); text-decoration: none;
+}
+.v-grammar .g-link:hover { background: var(--muc-2); }
+.v-grammar .g-link:focus-visible { outline: 2px solid var(--muc); outline-offset: 2px; }
+.v-grammar .g-node.is-focus .g-link { background: var(--panel); border-color: var(--muc); box-shadow: var(--shadow); }
+.v-grammar .g-num { flex: none; width: 3.2em; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.v-grammar .g-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.v-grammar .g-title { font-weight: 600; line-height: 1.3; }
+.v-grammar .g-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.v-grammar .g-arrow { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.v-grammar .g-focus, .v-unit .g-focus { background: var(--muc); color: var(--muc-ink); border-color: var(--muc); }
+.v-grammar .g-due { color: var(--red); border-color: var(--red); }
+@media (max-width: 420px) {
+  .v-grammar .g-num { display: none; }
+  .v-grammar .g-link { padding: 8px 6px; }
+}
+
+/* ---------- Trang bài ---------- */
+.v-grammar .g-back, .v-unit .g-back {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--muted); text-decoration: none; font-size: 0.9375rem;
+}
+.v-unit .g-back:hover { color: var(--muc); }
+.v-unit .g-back .ic { width: 18px; height: 18px; }
+.v-unit .page-head .sub { gap: 6px; }
+.v-unit .u-state { margin-bottom: 14px; }
+.v-unit .u-statusrow { align-items: flex-start; gap: 12px; }
+.v-unit .u-statusrow p { margin: 2px 0 0; }
+.v-unit .u-streak { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; max-width: 150px; }
+.v-unit .u-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 8px; }
+.v-unit .u-btns .u-check { grid-column: 1 / -1; }
+@media (max-width: 520px) {
+  .v-unit .u-btns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .v-unit .u-btns .btn.primary:first-child { grid-column: 1 / -1; }
+  .v-unit .u-statusrow { flex-direction: column; }
+  .v-unit .u-streak { align-items: flex-start; text-align: left; max-width: none; }
+}
+.v-unit .u-hist { width: 100%; }
+.v-unit .u-hist .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v-unit .u-hist tr.perfect td.num { color: var(--ok); font-weight: 700; }
+.v-unit .u-mist .q { margin: 0 0 2px; }
+.v-unit .u-mist s { color: var(--red); }
+.v-unit .u-small { margin-top: 18px; gap: 8px; }
