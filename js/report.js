@@ -130,12 +130,22 @@ window.App = window.App || {};
     const dw = due.filter(c => c.t === 'v').length, dm = due.filter(c => c.t === 'm').length;
     const checks = D.unitChecksDue(tmr);
     const fu = D.focusUnit();
+    /* Bài kiểm tra trình độ trong khoảng ngày (v2 extras): Đọc, Nghe */
+    const lts = (P.levelTests || []).filter(t => inRange(t.d) && t.r);
+    if (lts.length) {
+      const nm = x => x === 'A0' ? 'dưới A1' : x;
+      const one = (name, R, k, t) => R ? `${name}: vững ${nm(R.passed)}, nên ra bài ${R.rec}${t.applied && t.applied[k] ? ' (đã áp dụng)' : ''} (điểm ${Object.entries(R.sc || {}).map(([lv, x]) => `${lv} ${x[0]}/${x[1]}`).join(', ')})` : `${name}: chưa làm`;
+      out.push('KIỂM TRA TRÌNH ĐỘ (bài có sẵn trong app, không dùng AI)');
+      for (const t of lts) out.push(`- ${U.viDate(t.d)}: ${one('Đọc', t.r, 'r', t)}; ${one('Nghe', t.l, 'l', t)}.`);
+      out.push('');
+    }
     out.push('6. SẮP TỚI');
     out.push(`- Đến hết ngày mai: ${dw} từ và ${dm} lỗi cũ cần ôn.`);
     if (checks.length) out.push(`- Vòng kiểm tra đến hạn: ${checks.map(u => u.title).join('; ')}.`);
     if (fu) out.push(`- Bài ngữ pháp chính: ${fu.title} (${(C.STATUS[D.unit(fu.id).st] || C.STATUS.new).name}).`);
     const notYet = (P.settings.examDate && P.settings.examDate >= today) ? `- ${P.settings.examLabel || 'Kỳ thi'}: ${U.viDate(P.settings.examDate)} (còn ${U.daysBetween(today, P.settings.examDate)} ngày).` : '';
     if (notYet) out.push(notYet);
+    if (A.Level && A.Level.due() && A.Level.last()) out.push('- Đã khoảng 6 tuần từ lần kiểm tra trình độ trước: nên làm lại (Cài đặt → Kiểm tra trình độ).');
     return out.join('\n');
   };
 

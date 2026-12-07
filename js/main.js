@@ -6,10 +6,10 @@ window.App = window.App || {};
   const VIEW_TITLES = {
     today: 'Hôm nay', review: 'Ôn tập', learn: 'Học từ mới', words: 'Từ vựng', word: 'Từ vựng', mistakes: 'Sổ lỗi',
     grammar: 'Ngữ pháp', unit: 'Ngữ pháp', listen: 'Nghe', lesson: 'Nghe', stats: 'Tiến độ', options: 'Cài đặt',
-    connect: 'Khoá AI', login: 'Đăng nhập', quick: 'Ôn nhanh'
+    connect: 'Khoá AI', login: 'Đăng nhập', quick: 'Ôn nhanh', level: 'Kiểm tra trình độ'
   };
   /* Mục menu sáng lên cho từng màn. */
-  const NAV_OF = { review: 'today', learn: 'words', word: 'words', unit: 'grammar', lesson: 'listen', connect: 'options', login: 'options', quick: 'today' };
+  const NAV_OF = { review: 'today', learn: 'words', word: 'words', unit: 'grammar', lesson: 'listen', connect: 'options', login: 'options', quick: 'today', level: 'options' };
 
   const viewEl = () => document.getElementById('view');
   let current = { name: '', param: '' };
@@ -267,12 +267,18 @@ window.App = window.App || {};
   function syncTheme() { try { if (A.Theme && typeof A.Theme.sync === 'function') A.Theme.sync(); } catch (e) { /* */ } }
 
   window.addEventListener('hashchange', route);
-  document.addEventListener('visibilitychange', async () => {
+  /* Quay lại app: đổi thẻ (visibilitychange), hoặc chỉ bấm lại vào cửa sổ máy tính (focus: thẻ vẫn "visible" nên
+     không có sự kiện kia) → máy khác vừa học thì tải lại, để không ghi đè số liệu hôm nay của máy kia. */
+  async function comeBack() {
+    if (!ready || document.visibilityState === 'hidden' || document.body.classList.contains('focus')) return;
+    if (await Store.refreshIfIdle()) { syncTheme(); A.refresh(); }
+  }
+  document.addEventListener('visibilitychange', () => {
     if (!ready) return;
     if (document.visibilityState === 'hidden') { Store.flush(); return; }
-    if (document.body.classList.contains('focus')) return;
-    if (await Store.refreshIfIdle()) { syncTheme(); A.refresh(); }
+    comeBack();
   });
+  window.addEventListener('focus', comeBack);
   window.addEventListener('beforeunload', () => { if (ready) Store.flush(); });
 
   bindShell();

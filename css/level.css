@@ -1,0 +1,26 @@
+/* css/level.css — Kiểm tra trình độ (js/level.js). Chỉ dùng biến màu chung. */
+.lv-page .lv-how { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
+.lv-run .lv-skill { display: inline-block; margin: 0 0 8px; font-size: 0.8125rem; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--muc-2); color: var(--muc); }
+.lv-run .lv-word { font-family: var(--hand), var(--font); font-size: 2rem; margin: 4px 0 14px; color: var(--ink); }
+.lv-run .lv-text { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; margin: 0 0 12px; line-height: 1.6; max-height: 42vh; overflow: auto; }
+.lv-run .q { margin: 0 0 14px; }
+.lv-run .lv-listen { min-height: 48px; padding: 0 22px; font-size: 1rem; }
+.lv-run .lv-listen .ic { width: 22px; height: 22px; }
+.lv-run .lv-skip { margin-top: 12px; }
+.lv-run .row.center { margin: 4px 0 14px; }
+.lv-mid { max-width: 720px; margin: 24px auto; }
+.lv-result .lv-big { font-size: 1.125rem; margin: 0 0 6px; }
+.lv-result .lv-big b { font-family: var(--hand), var(--font); font-size: 1.75rem; font-weight: 400; color: var(--grow); }
+table.rt { border-collapse: collapse; margin: 10px 0; font-variant-numeric: tabular-nums; }
+table.rt th, table.rt td { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.rt th { color: var(--muted); font-weight: 600; font-size: 0.875rem; }
+.lv-score { display: inline-block; margin: 0 6px 4px 0; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: 0.8125rem; }
+.lv-wrong summary { cursor: pointer; font-weight: 600; }
+.lv-wrong ol { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 10px; }
+.lv-opt { margin: 8px 0 0; }
+.lv-opt .btn { margin-left: 4px; }
+.lv-today h2 { margin: 0 0 4px; }
+.lv-today { margin-top: 14px; }
+.lv-res h2 { margin: 0 0 6px; }
+.lv-res .lv-big { margin: 0 0 6px; }
+.lv-res [data-apply-row] { margin-top: 10px; }

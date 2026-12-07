@@ -182,6 +182,9 @@ window.App = window.App || {};
         <section class="section card"><h2>Người học</h2>
           <div class="field"><label>Trình độ dùng để ra bài</label>${seg('level', s.level, [['A1', 'A1'], ['A2', 'A2'], ['B1', 'B1'], ['B2', 'B2']])}
             <p class="muted small">Ngữ pháp vẫn chỉ dùng những bài Minh đã học. Trình độ quyết định độ dài bài và độ khó của từ.</p></div>
+          <div class="field"><label>Trình độ bài nghe</label>${seg('levelListen', s.levelListen || '', [['', 'Như trên'], ['A1', 'A1'], ['A2', 'A2'], ['B1', 'B1'], ['B2', 'B2']])}
+            <p class="muted small">Độ dài và độ khó của bài nghe AI soạn. Tốc độ đọc chỉnh ở mục Giọng đọc.</p>
+            ${A.Level ? A.Level.optionsHTML() : ''}</div>
           <div class="field"><label for="opt-about">Giới thiệu bản thân cho AI</label>
             <textarea id="opt-about" rows="3" data-about placeholder="Ví dụ: Mình là sinh viên, thích bóng đá…">${U.esc(P.about || '')}</textarea></div>
           <div class="field"><label>Lỗi AI đã báo (app nhắc AI tránh lặp lại)</label><div data-notes></div></div>
@@ -191,6 +194,8 @@ window.App = window.App || {};
           <div class="field"><label>Thời gian học</label>${seg('goalMin', s.goalMin, [10, 15, 20, 25, 30, 45, 60].map(n => [n, n + ' phút']))}</div>
           <div class="field"><label>Số từ mới mỗi ngày</label>${seg('newPerDay', s.newPerDay, [0, 3, 5, 8, 10, 15, 20].map(n => [n, String(n)]))}</div>
           <div class="field"><label>Số câu mỗi vòng ngữ pháp</label>${seg('roundSize', s.roundSize, [4, 5, 8, 10].map(n => [n, n + ' câu']))}</div>
+          <div class="field"><label>Ôn tối đa mỗi ngày</label>${seg('reviewPerDay', s.reviewPerDay == null || s.reviewPerDay === '' ? 150 : s.reviewPerDay, [[50, '50 thẻ'], [100, '100'], [150, '150'], [200, '200'], [300, '300'], [0, 'Không giới hạn']])}
+            <p class="muted small">Nghỉ lâu quay lại sẽ có nhiều thẻ đến hạn: app chỉ đưa ngần này mỗi ngày, phần còn lại chia dần, thẻ còn nhớ khá ôn trước.</p></div>
         </section>
 
         ${A.Theme ? A.Theme.settingsHTML(s) : ''}
@@ -249,7 +254,7 @@ window.App = window.App || {};
       root.querySelectorAll('[data-seg]').forEach(g => g.addEventListener('click', e => {
         const b = e.target.closest('button[data-v]'); if (!b) return;
         const key = g.dataset.seg; let v = b.dataset.v;
-        if (['goalMin', 'newPerDay', 'roundSize'].includes(key)) v = +v;
+        if (['goalMin', 'newPerDay', 'roundSize', 'reviewPerDay'].includes(key)) v = +v;
         s[key] = v;
         g.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
         if (key === 'ai') { syncAI(); if (v === 'claude') AI.claudeBlocked = false; }

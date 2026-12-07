@@ -4,7 +4,7 @@ window.App = window.App || {};
   const { U, C, Store, D, UI } = A;
   A.Views = A.Views || {};
 
-  const KIND_VI = { review: 'Ôn tập', grammar: 'Ngữ pháp', listen: 'Nghe', learn: 'Từ mới', words: 'Từ vựng', mistakes: 'Sổ lỗi', check: 'Kiểm tra', speak: 'Nói' }; // v2 extras: speak
+  const KIND_VI = { review: 'Ôn tập', grammar: 'Ngữ pháp', listen: 'Nghe', learn: 'Từ mới', words: 'Từ vựng', mistakes: 'Sổ lỗi', check: 'Kiểm tra', speak: 'Nói', level: 'Trình độ' }; // v2 extras: speak, level
   const ICON_CHECK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   function ring(pct) {
@@ -36,19 +36,24 @@ window.App = window.App || {};
     if (set.examDate) {
       const left = U.daysBetween(key, set.examDate);
       if (left >= 0) exam = `<span class="meter exam plain">${U.esc(set.examLabel || 'Kỳ thi')}: ${left === 0 ? 'hôm nay' : 'còn ' + left + ' ngày'}</span>`;
+      /* Thi xong (2 tuần đầu): không đếm âm, gợi ý đặt mốc mới. */
+      else if (left >= -14) exam = `<a class="meter exam plain" href="#options">${U.esc(set.examLabel || 'Kỳ thi')}: đã xong · đặt mốc mới</a>`;
     }
 
     /* Việc hôm nay. */
     const rows = [];
-    const due = D.dueCards();
-    const dueW = due.filter(c => c.t === 'v').length, dueM = due.filter(c => c.t === 'm').length;
+    /* Ôn theo kế hoạch hôm nay: tối đa N thẻ/ngày (Cài đặt), thẻ tồn chia dần cho các ngày sau. */
+    const plan = D.reviewPlan();
+    const todo = plan.cards;
+    const dueW = todo.filter(c => c.t === 'v').length, dueM = todo.filter(c => c.t === 'm').length;
+    const what = [dueW ? `${dueW} từ` : '', dueM ? `${dueM} lỗi cũ` : ''].filter(Boolean).join(', ');
     const reviewedToday = events.some(e => e.d === key && e.kind === 'review');
-    rows.push(task({
-      id: 'review', done: due.length === 0,
-      title: 'Ôn tập',
-      sub: due.length ? [dueW ? `${dueW} từ` : '', dueM ? `${dueM} lỗi cũ` : ''].filter(Boolean).join(', ') + ' đến hạn ôn hôm nay' : (reviewedToday ? 'Đã ôn hết bài đến hạn.' : 'Không có bài đến hạn. App tự nhắc khi tới ngày ôn.'),
-      btn: due.length ? link('#review', 'Ôn ngay') : ''
-    }));
+    let rSub, rBtn = todo.length ? link('#review', 'Ôn ngay') : '';
+    if (todo.length && plan.left > 0) rSub = `Hôm nay ôn ${what}. Còn ${plan.left} thẻ để dành các ngày sau, app tự chia dần.`;
+    else if (todo.length) rSub = what + ' đến hạn ôn hôm nay';
+    else if (plan.due > 0) { rSub = `Đã ôn đủ ${plan.done} thẻ hôm nay. ${plan.due} thẻ còn lại để mai, không sao.`; rBtn = link('#review', 'Ôn thêm', 'ghost'); }
+    else rSub = reviewedToday ? 'Đã ôn hết bài đến hạn.' : 'Không có bài đến hạn. App tự nhắc khi tới ngày ôn.';
+    rows.push(task({ id: 'review', done: todo.length === 0, title: 'Ôn tập', sub: rSub, btn: rBtn }));
 
     const checks = D.unitChecksDue();
     for (const u of checks) {
@@ -61,7 +66,15 @@ window.App = window.App || {};
     }
 
     const fu = D.focusUnit();
-    if (fu) {
+    /* Đã qua hết mọi bài (không còn bài mới/đang học/cần ôn): đừng bảo "học tiếp" một bài đã đạt. */
+    const allPassed = fu && !C.UNITS.some(u => ['new', 'learning', 'review'].includes(D.unit(u.id).st));
+    if (allPassed) {
+      rows.push(task({
+        id: 'grammar', done: true, title: `Ngữ pháp: đã qua hết ${C.UNITS.length} bài`,
+        sub: 'App tự đưa vòng kiểm tra khi tới lịch ôn. Muốn luyện thêm thì chọn một bài bất kỳ.',
+        btn: link('#grammar', 'Chọn bài', 'ghost')
+      }));
+    } else if (fu) {
       const fs = D.unit(fu.id), stInfo = C.STATUS[fs.st] || C.STATUS.new;
       const practiced = (day.u || []).includes(fu.id);
       const streakDots = `<span class="dots" aria-label="${fs.streak || 0} trên 2 vòng đúng hết"><i class="${(fs.streak || 0) >= 1 ? 'on' : ''}"></i><i class="${(fs.streak || 0) >= 2 ? 'on' : ''}"></i></span>`;
@@ -85,7 +98,12 @@ window.App = window.App || {};
     if (learned < target && avail) wBtn = link('#learn', 'Học từ mới');
     else if (pend) wBtn = link('#words', 'Soạn thẻ', learned >= target ? 'ghost' : 'primary');
     else wBtn = link('#words', 'Thêm từ', learned >= target ? 'ghost' : 'primary');
-    rows.push(task({ id: 'words', done: learned >= target, title: 'Từ mới', sub: wSub, btn: wBtn }));
+    const pauseNew = plan.pauseNew && learned < target;
+    if (pauseNew) {
+      wSub = `Tạm dừng từ mới vài ngày: còn ${plan.due} thẻ ôn tồn, ôn bớt trước cho nhẹ. Muốn học vẫn bấm được.`;
+      wBtn = avail ? link('#learn', 'Học từ mới', 'ghost') : '';
+    }
+    rows.push(task({ id: 'words', done: learned >= target || pauseNew, title: pauseNew ? 'Từ mới (tạm dừng)' : 'Từ mới', sub: wSub, btn: wBtn }));
 
     const listened = events.some(e => e.d === key && e.kind === 'listen');
     rows.push(task({
@@ -106,6 +124,21 @@ window.App = window.App || {};
           <li><b>Mỗi ngày:</b> mở app, làm hết danh sách trên. App tự nhắc ôn lại đúng lúc sắp quên.</li>
         </ol></div>` : '';
 
+    /* Nghỉ lâu rồi quay lại: chào, nói rõ không phải ôn hết một lúc. */
+    const off = plan.back - 1;
+    const welcome = off >= 6 && !day.n ? `<div class="card tint section welcome-back" data-welcome>
+        <h2>Chào mừng Minh quay lại!</h2>
+        <p>${plan.due > todo.length
+          ? `Nghỉ ${off} ngày nên có ${plan.due} thẻ đến hạn. Không cần ôn hết một lúc: hôm nay ôn ${todo.length} thẻ, thẻ còn nhớ khá ôn trước, phần còn lại app chia dần cho các ngày sau.${plan.pauseNew ? ' Từ mới tạm dừng vài ngày cho nhẹ.' : ''}`
+          : `Nghỉ ${off} ngày rồi. Bắt đầu nhẹ nhàng: ${todo.length ? `ôn ${todo.length} thẻ đến hạn trước` : 'học vài từ mới hoặc một bài nghe ngắn'}, 10–15 phút là đủ.`}</p>
+        <p class="muted small">Mỗi ngày ôn tối đa ${plan.cap || 'không giới hạn'} thẻ (đổi trong Cài đặt).</p></div>` : '';
+    /* Bản trên máy (không đăng nhập): bộ nhớ trình duyệt chỉ ~5 MB. */
+    const localFull = Store.backend === 'local' && Store.localChars && (Store.errorCode === 'local_full' || Store.localChars() > 2e6)
+      ? `<div class="card err-card section" data-local-full><h2>Bộ nhớ trình duyệt sắp đầy</h2>
+        <p>Dữ liệu học trên máy này đã khoảng ${(Store.localChars() / 1e6).toFixed(1)} triệu ký tự, gần chạm giới hạn của trình duyệt${Store.errorCode === 'local_full' ? ' và <b>tiến độ mới chưa lưu được</b>' : ''}.
+        Hãy vào Cài đặt → Tải file sao lưu, rồi dùng bản web đăng nhập Google (lưu trên mạng, không giới hạn).</p>
+        <p><a class="btn primary" href="#options">Mở Cài đặt</a></p></div>` : '';
+
     const recent = events.slice(0, 5);
     const recentHtml = recent.length ? `<div class="section recent"><h2>Gần đây</h2><ul class="list">${recent.map(e => {
       const when = e.d === key ? 'hôm nay' : e.d === U.addDays(key, -1) ? 'hôm qua' : U.viShort(e.d);
@@ -124,6 +157,7 @@ window.App = window.App || {};
         </div>
       </div>
       <div class="progress-line"><span>Xong ${doneCount}/${rows.length} việc</span>${U.bar(doneCount / rows.length * 100)}</div>
+      ${localFull}${welcome}${A.Level && !welcome ? A.Level.todayCard() : ''}
       <ul class="tasks">${rows.join('')}</ul>
       ${firstRun}
       ${recentHtml}
@@ -139,6 +173,7 @@ window.App = window.App || {};
       if (A.Grammar && typeof A.Grammar.start === 'function') A.Grammar.start(id, { check: true });
       else A.go('#unit-' + id);
     });
+    if (A.Level) A.Level.bindToday(el); // v2 extras: kiểm tra trình độ
     if (A.Extras && A.Extras.today) A.Extras.today(el); // v2 extras: chuỗi mềm, tóm tắt tuần, ôn nhanh
   }
 

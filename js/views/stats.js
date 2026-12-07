@@ -6,7 +6,7 @@ window.App = window.App || {};
   A.Views = A.Views || {};
 
   const SKILLS = [['w', 'Từ vựng'], ['m', 'Sổ lỗi'], ['g', 'Ngữ pháp'], ['l', 'Nghe'], ['r', 'Đọc'], ['x', 'Viết']];
-  const KIND_VI = { review: 'Ôn tập', learn: 'Từ mới', grammar: 'Ngữ pháp', listen: 'Nghe', mistakes: 'Sổ lỗi', words: 'Từ vựng', read: 'Đọc', write: 'Viết', speak: 'Nói' }; // v2 extras: speak
+  const KIND_VI = { review: 'Ôn tập', learn: 'Từ mới', grammar: 'Ngữ pháp', listen: 'Nghe', mistakes: 'Sổ lỗi', words: 'Từ vựng', read: 'Đọc', write: 'Viết', speak: 'Nói', level: 'Trình độ' }; // v2 extras: speak, level
   const WD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
   /* Thứ Hai của tuần chứa ngày k. */
@@ -145,6 +145,7 @@ window.App = window.App || {};
           <section class="section card"><h2>Từ vựng</h2>${cardsBlock()}</section>
           <section class="section card"><h2>Ngữ pháp</h2>${grammarBlock()}</section>
         </div>
+        ${A.Level ? A.Level.statsHTML() : ''}
         <section class="section card"><h2>Hoạt động gần đây</h2>${eventsBlock()}</section>
         <section class="section card"><h2>Nghe ngoài app</h2><p class="muted small">Bài nghe Minh làm trên trang British Council, VOA… trước khi có app.</p>${extLogBlock()}</section>
         <section class="section card"><h2>Báo cáo cho file 02</h2>

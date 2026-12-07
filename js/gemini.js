@@ -4,6 +4,8 @@
    'tabm.keystate', KHÔNG đồng bộ, KHÔNG sao lưu.
    A.Gemini.json(prompt, opts)  → đối tượng JSON (tự xoay khoá / mẫu dự phòng khi hết lượt)
    A.Gemini.text(prompt, opts)  → chữ, hiện dần qua opts.onText
+     opts.task: tên việc (G.TASKS) → chọn mẫu (việc chính: chỉ mẫu tốt; xem modelsFor). opts.light: Minh đã chọn mẫu nhẹ.
+   A.Gemini.budget()            → lượt mẫu tốt / giọng đọc ước còn hôm nay, nhóm khoá chung dự án, giờ có lượt mới
    A.Gemini.tts({ parts, voice, voices, signal }) → { sampleRate, pcm: Int16Array, model }
    Lỗi ném ra có dạng { code, message } với code: no_key, bad_key, denied, quota, model, busy, network, blocked, empty, cancelled, timeout, bad_json. */
 window.App = window.App || {};
@@ -19,10 +21,26 @@ window.App = window.App || {};
   G.MODELS = [
     { id: 'gemini-4-hydrogen', vi: 'Gemini 4 Hydrogen', note: 'Thông minh nhất trong gói miễn phí. Nên dùng.' },
     { id: 'gemini-3.8-flash', vi: 'Gemini 3.8 Flash', note: 'Nhanh, cũng miễn phí.' },
-    { id: 'gemini-3.5-flash-lite', vi: 'Gemini 3.5 Flash-Lite', note: 'Nhanh nhất, kém kỹ hơn. Dùng khi hai mẫu trên hết lượt.' }
+    { id: 'gemini-3.5-flash-lite', vi: 'Gemini 3.5 Flash-Lite', note: 'Mẫu nhẹ: nhanh nhất nhưng kém kỹ. Chỉ dùng cho việc phụ, hoặc khi Minh tự chọn lúc hai mẫu trên hết lượt.' }
   ];
   /* Mẫu giọng đọc. */
   G.TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+
+  /* ---------- việc → mẫu ----------
+     Mẫu TỐT (Hydrogen, 3.8 Flash) cho mọi việc tạo nội dung học và chấm bài. Mẫu NHẸ (Flash-Lite, và dịch vụ kiểu OpenAI)
+     chỉ cho việc phụ (thử khoá), hoặc khi Minh tự bấm "Dùng mẫu nhẹ cho lần này". KHÔNG BAO GIỜ tự hạ xuống mẫu nhẹ. */
+  G.GOOD = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
+  G.LIGHT = ['gemini-3.5-flash-lite'];
+  G.TASKS = {
+    grammar: 'Ra đề ngữ pháp', listen: 'Soạn bài nghe', listenText: 'Soạn bài từ lời bài nghe dán vào', grade: 'Chấm câu viết',
+    explain: 'Giải thích khi hỏi thêm', words: 'Soạn nghĩa, ví dụ cho từ', suggest: 'Gợi ý từ theo chủ đề', rule: 'Soạn khung quy tắc',
+    ping: 'Thử khoá (việc phụ)'
+  };
+  const MINOR = new Set(['ping']);
+  /* Việc không có tên coi là việc chính (an toàn: không bao giờ tự dùng mẫu nhẹ). */
+  G.isCore = task => !MINOR.has(task || 'core');
+  /* Hạn mức NGÀY miễn phí theo DỰ ÁN Google × mẫu (AI Studio, 12/2026). Lỗi 429 có quotaValue thì app học số thật. */
+  G.LIMITS = { 'gemini-4-hydrogen': 20, 'gemini-3.8-flash': 20, 'gemini-3.5-flash-lite': 500, 'gemini-3.8-flash-tts': 10, 'gemini-3.8-flash-lite-tts': 10 };
   /* Mức suy nghĩ theo "Chất lượng" trong Cài đặt. */
   const LEVEL_OF = { quick: 'low', default: 'medium', complex: 'high' };
 
@@ -69,16 +87,99 @@ window.App = window.App || {};
   function setCool(id, model, kind, until) { if (!id) return; st(id).cool[model] = { until, kind }; saveState(); }
   function markBad(id, code, msg) { if (!id) return; st(id).bad = { code, msg: String(msg || '').slice(0, 160), at: Date.now() }; saveState(); }
   const localDay = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  function bumpUse(id, kind) {
+  /* Đếm lượt: s.use theo ngày giờ Việt Nam (để hiện "Hôm nay đã dùng"), s.q theo NGÀY HẠN MỨC (giờ Thái Bình Dương)
+     và theo từng mẫu (để ước lượt còn lại). */
+  function bumpUse(id, kind, model) {
     if (!id) return;
     const s = st(id); const d = localDay();
     if (!s.use || s.use.d !== d) s.use = { d, n: 0, t: 0 };
     s.use[kind === 'tts' ? 't' : 'n']++;
+    if (model) {
+      const q = quotaDay();
+      if (!s.q || s.q.d !== q) s.q = { d: q, m: {} };
+      s.q.m[model] = (s.q.m[model] || 0) + 1;
+    }
     saveState();
   }
-  G.resetKey = id => clearState(id);
+  const usedToday = (id, model) => { const s = id && loadState()[id]; return s && s.q && s.q.d === quotaDay() ? (s.q.m[model] || 0) : 0; };
+  G.resetKey = id => { clearState(id); unlinkKey(id); };
   /* Ghi thêm 1 lần dùng (vd lần thử khoá trước khi lưu). */
-  G.countUse = (id, kind) => bumpUse(id, kind);
+  G.countUse = (id, kind, model) => bumpUse(id, kind, model);
+
+  /* ---------- nhóm hạn mức (khoá chung một dự án Google) ----------
+     Hạn mức tính theo DỰ ÁN, không theo khoá: các khoá cùng dự án hết lượt cùng lúc. App tự nhận ra nhóm:
+     - lỗi có ErrorInfo.metadata.consumer = "projects/…" → biết chắc dự án;
+     - hoặc khoá A vừa hết lượt NGÀY của mẫu M, khoá B gọi M cũng báo hết NGÀY trong 2 phút, trong khi máy này đã dùng
+       nhóm của A + B gần hết hạn mức (≥ 60%) mà B thì chưa → A, B chung dự án.
+     Cùng nhóm: một khoá hết lượt (phút/ngày) thì đánh dấu cả nhóm, không gọi thử thêm.
+     Nhóm đoán (không có mã dự án) có thể sai (vd máy khác đã dùng hết khoá B): trước khi báo "hết lượt mẫu tốt", app thử lại
+     MỘT khoá bị đánh dấu theo nhóm, tối đa 1 lần mỗi ngày (lỗi 429 không tính lượt); trả lời được → tách khoá đó khỏi nhóm.
+     Lưu localStorage 'tabm.keygroups' (theo máy, không đồng bộ, không sao lưu, không chứa khoá). */
+  const GROUP_LS = 'tabm.keygroups';
+  let GR = null;
+  const loadGroups = () => {
+    if (GR) return GR;
+    try { GR = JSON.parse(localStorage.getItem(GROUP_LS) || '{}') || {}; } catch (e) { GR = {}; }
+    GR.k = GR.k || {}; GR.lim = GR.lim || {}; GR.probe = GR.probe || {};
+    return GR;
+  };
+  const saveGroups = () => { try { localStorage.setItem(GROUP_LS, JSON.stringify(GR || {})); } catch (e) { /* */ } };
+  const hits = {}; // model → { id, at }: khoá vừa hết lượt ngày (trong bộ nhớ, vài giây là đủ)
+  const groupOf = id => { const g = loadGroups().k[id]; return (g && g.g) || id; };
+  const projOf = id => { const g = loadGroups().k[id]; return (g && g.proj) || ''; };
+  const limitOf = model => loadGroups().lim[model] || G.LIMITS[model] || 20;
+  const groupMates = (id, list) => list.filter(k => k.id !== id && groupOf(k.id) === groupOf(id));
+  const groupUsed = (id, model, list) => [id].concat(groupMates(id, list).map(k => k.id)).reduce((n, x) => n + usedToday(x, model), 0);
+  function linkKeys(a, b) {
+    const G2 = loadGroups(), ga = groupOf(a), gb = groupOf(b);
+    if (ga === gb) return;
+    Object.keys(G2.k).forEach(x => { if (G2.k[x].g === gb) G2.k[x].g = ga; });
+    G2.k[b] = Object.assign(G2.k[b] || {}, { g: ga });
+    G2.k[a] = Object.assign(G2.k[a] || {}, { g: ga });
+    saveGroups();
+  }
+  function unlinkKey(id) {
+    const G2 = loadGroups(); if (!G2.k[id]) return;
+    const old = groupOf(id);
+    if (old === id) { const rest = Object.keys(G2.k).filter(x => x !== id && G2.k[x].g === id); rest.forEach(x => { G2.k[x].g = rest[0]; }); }
+    G2.k[id] = { g: id };
+    saveGroups();
+  }
+  function setProject(id, proj) {
+    const G2 = loadGroups();
+    G2.k[id] = Object.assign(G2.k[id] || { g: id }, { proj });
+    Object.keys(G2.k).forEach(x => {
+      if (x === id) return;
+      if (G2.k[x].proj === proj) linkKeys(id, x);
+      else if (G2.k[x].proj && G2.k[x].g === groupOf(id)) G2.k[x].g = x; // khác dự án đã biết → tách
+    });
+    saveGroups();
+  }
+  function noteDayHit(k, model) {
+    const now = Date.now(), prev = hits[model], all = geminiKeys();
+    hits[model] = { id: k.id, at: now };
+    if (!prev || prev.id === k.id || now - prev.at > 120000 || !all.some(x => x.id === prev.id)) return;
+    if (groupOf(prev.id) === groupOf(k.id)) return;
+    const pa = projOf(prev.id), pb = projOf(k.id);
+    if (pa && pb) return; // đã biết dự án của cả hai (khác nhau) → không đoán
+    const lim = limitOf(model);
+    if (usedToday(k.id, model) < lim && groupUsed(prev.id, model, all) + usedToday(k.id, model) >= Math.ceil(lim * 0.6)) linkKeys(prev.id, k.id);
+  }
+  /* Cùng nhóm: đánh dấu hết lượt cho các khoá còn lại (via = khoá đã thật sự hết). */
+  function spreadCool(id, model, kind, until) {
+    groupMates(id, geminiKeys()).forEach(m => {
+      const c = coolOf(m.id, model);
+      if (!c || c.until < until) { st(m.id).cool[model] = { until, kind, via: id }; }
+    });
+    saveState();
+  }
+  /* Khoá trả lời được mẫu M trong khi khoá cùng nhóm đang thật sự hết lượt ngày của M → không chung dự án. */
+  function checkSplit(id, model) {
+    if (groupOf(id) === id && !groupMates(id, geminiKeys()).length) return;
+    const own = groupMates(id, geminiKeys()).some(m => { const c = coolOf(m.id, model); return c && c.kind === 'day' && !c.via; });
+    if (own && !projOf(id)) unlinkKey(id);
+  }
+  const quotaDay = (t = Date.now()) => { try { const p = laParts(t); return `${p.year}-${p.month}-${p.day}`; } catch (e) { return localDay(t - 8 * 3600000); } };
 
   /* Lúc hạn mức NGÀY của Gemini đặt lại: nửa đêm giờ Thái Bình Dương (America/Los_Angeles),
      = 15:00 giờ Việt Nam mùa đông, 14:00 khi Mỹ theo giờ mùa hè. Tính bằng Intl nên đúng cả ngày đổi giờ. */
@@ -111,14 +212,16 @@ window.App = window.App || {};
     if (!k) return null;
     const s = loadState()[id] || {};
     const uses = s.use && s.use.d === localDay() ? s.use : { n: 0, t: 0 };
-    const models = k.provider === 'gemini' ? G.MODELS.map(m => m.id) : [k.model];
+    /* Khoá Gemini "hết lượt" khi cả hai mẫu tốt hết lượt (việc học không dùng mẫu nhẹ nếu Minh không chọn). */
+    const models = k.provider === 'gemini' ? G.GOOD : [k.model];
     const cools = models.map(m => coolOf(id, m)).filter(Boolean);
-    const main = coolOf(id, k.provider === 'gemini' ? G.model() : k.model);
+    const pref = k.provider === 'gemini' ? (G.GOOD.includes(G.model()) ? G.model() : G.GOOD[0]) : k.model;
+    const main = coolOf(id, pref);
     let state = 'ready', until = 0;
     if (k.off) state = 'off';
     else if (s.bad) state = 'bad';
     else if (cools.length === models.length) { state = 'cool'; until = Math.min(...cools.map(c => c.until)); }
-    return { id, state, until, mainUntil: main ? main.until : 0, bad: s.bad || null, uses: uses.n || 0, tts: uses.t || 0 };
+    return { id, state, until, mainUntil: main ? main.until : 0, mainModel: pref, via: !!(main && main.via), bad: s.bad || null, uses: uses.n || 0, tts: uses.t || 0 };
   };
 
   /* ---------- lỗi ---------- */
@@ -143,11 +246,8 @@ window.App = window.App || {};
     return localDay(t) === localDay() ? hm : `${hm} ngày ${d.getDate()}/${d.getMonth() + 1}`;
   };
   G.errorVi = e => {
-    if (e && e.code === 'quota' && e.until) {
-      const n = Keys() ? Keys().count('gemini') : 0;
-      return `Các khoá AI đã hết lượt miễn phí. Dùng lại được lúc ${G.timeVi(e.until)}.`
-        + (n < 3 ? ' Muốn học tiếp ngay: thêm khoá từ một tài khoản Google khác (Cài đặt → Khoá AI).' : '');
-    }
+    if (e && e.code === 'quota' && e.good && e.until) return `Hai mẫu tốt (Gemini 4 Hydrogen và Gemini 3.8 Flash) đã hết lượt trên mọi khoá. Lượt mẫu tốt mới lúc ${G.timeVi(e.until)}.`;
+    if (e && e.code === 'quota' && e.until) return `Các khoá AI đã hết lượt miễn phí. Dùng lại được lúc ${G.timeVi(e.until)}.`;
     return (e && G.ERR_VI[e.code]) || ('Có lỗi khi gọi AI' + (e && e.code ? ` (${e.code})` : '') + '. Bấm Thử lại.');
   };
 
@@ -161,8 +261,22 @@ window.App = window.App || {};
     }
     const msg = String(err.message || '');
     const day = /PerDay/i.test(ids) || (!/PerMinute/i.test(ids) && /per day|daily/i.test(msg)) || zero;
-    return { kind: day ? 'day' : 'minute', retry };
+    return { kind: day ? 'day' : 'minute', retry, limit: day && !zero ? limitIn(details) : 0 };
   }
+  const limitIn = details => {
+    let n = 0;
+    details.forEach(d => (d && Array.isArray(d.violations) ? d.violations : []).forEach(v => { if (/PerDay/i.test(v.quotaId || '')) { const x = parseInt(v.quotaValue, 10); if (x > 0 && x < 100000) n = x; } }));
+    return n;
+  };
+  /* ErrorInfo.metadata.consumer = "projects/123…" (nếu Google gửi kèm) → biết khoá thuộc dự án nào. Không lưu gì khác của lỗi. */
+  const projectIn = details => {
+    for (const d of details) {
+      const c = d && d.metadata && (d.metadata.consumer || d.metadata.consumer_project || d.metadata.project);
+      if (c && /^projects\/[\w-]{1,40}$/.test(String(c))) return String(c);
+      if (c && /^[\w-]{1,40}$/.test(String(c))) return 'projects/' + c;
+    }
+    return '';
+  };
 
   function httpError(status, body) {
     const err = (body && body.error) || {};
@@ -180,6 +294,8 @@ window.App = window.App || {};
     else if (status === 429) code = 'quota';
     const out = { code, status, message: msg.slice(0, 300) };
     if (code === 'quota') Object.assign(out, quotaInfo(err));
+    const proj = projectIn(Array.isArray(err.details) ? err.details : []);
+    if (proj) out.project = proj;
     return out;
   }
 
@@ -272,12 +388,20 @@ window.App = window.App || {};
   /* Bỏ qua mẫu không còn tồn tại (404) trong 30 phút; mẫu không nhận thinkingConfig. */
   const modelGone = new Map();
   const noThinking = new Set();
-  const modelOrder = () => {
-    const first = G.model();
-    const ids = [first].concat(G.MODELS.map(m => m.id).filter(id => id !== first));
+  /* Thứ tự mẫu cho một việc.
+     Việc chính: mẫu tốt đang chọn (mặc định Hydrogen) → mẫu tốt còn lại; mẫu nhẹ chỉ khi light=true (Minh tự chọn).
+     Việc phụ (thử khoá): Flash-Lite trước để không tốn lượt Hydrogen/3.8 Flash. */
+  const modelsFor = (task, light) => {
+    let ids;
+    if (G.isCore(task)) {
+      const pref = G.model();
+      ids = G.GOOD.includes(pref) ? [pref].concat(G.GOOD.filter(x => x !== pref)) : G.GOOD.slice();
+      if (light) ids = ids.concat(G.LIGHT);
+    } else ids = G.LIGHT.concat(G.GOOD.slice().reverse());
     const ok = ids.filter(id => !(modelGone.get(id) > Date.now()));
     return ok.length ? ok : ids;
   };
+  G.modelsFor = (task, light) => modelsFor(task, light);
 
   /* Một lần gọi Gemini chữ với một khoá + một mẫu (tự thử lại 1 lần khi bận, bỏ thinking nếu mẫu không nhận). */
   async function geminiOnce(k, model, { prompt, system, json, level, onText, signal, temperature }) {
@@ -340,8 +464,17 @@ window.App = window.App || {};
   /* Ghi nhận lỗi vào trạng thái khoá. Trả về: 'next-key' (thử khoá khác cùng mẫu), 'next-model', hoặc 'throw'. */
   function absorb(k, model, e) {
     if (e.code === 'quota') {
-      const until = e.kind === 'day' ? G.nextQuotaReset() + 60000 : Date.now() + Math.min(Math.max(e.retry || 60000, 5000), 120000);
-      setCool(k.id, model, e.kind === 'day' ? 'day' : 'minute', until);
+      const kind = e.kind === 'day' ? 'day' : 'minute';
+      const until = kind === 'day' ? G.nextQuotaReset() + 60000 : Date.now() + Math.min(Math.max(e.retry || 60000, 5000), 120000);
+      setCool(k.id, model, kind, until);
+      if (k.provider === 'gemini' && k.id) {
+        if (e.project) setProject(k.id, e.project);
+        if (kind === 'day') {
+          if (e.limit) { loadGroups().lim[model] = e.limit; saveGroups(); }
+          noteDayHit(k, model);
+        }
+        spreadCool(k.id, model, kind, until);
+      }
       return 'next-key';
     }
     if (e.code === 'bad_key' || e.code === 'denied') { markBad(k.id, e.code, e.message); return 'next-key'; }
@@ -350,67 +483,151 @@ window.App = window.App || {};
     return 'throw';
   }
 
-  /* Lỗi tổng kết khi không khoá nào trả lời được. */
-  function finalError(keys, models, lastErr) {
+  /* Lỗi tổng kết khi không khoá nào trả lời được.
+     info.good: việc chính, mẫu tốt hết lượt trên mọi khoá → { code:'quota', good:true, until (giờ có lượt mẫu tốt mới), light (còn mẫu nhẹ không) }. */
+  function finalError(keys, models, lastErr, info = {}) {
     if (!keys.length) return { code: 'no_key' };
     const live = keys.filter(k => !isBad(k.id));
     if (!live.length) { const b = loadState()[keys[0].id].bad; return { code: (b && b.code) || 'bad_key', message: b && b.msg }; }
     const untils = [];
     live.forEach(k => (k.provider === 'gemini' ? models : [k.model]).forEach(m => { const c = coolOf(k.id, m); if (c) untils.push(c.until); }));
     if (lastErr && lastErr.code !== 'quota' && lastErr.code !== 'bad_key' && lastErr.code !== 'denied') return lastErr;
-    if (untils.length) return { code: 'quota', until: Math.min(...untils) };
+    if (untils.length) {
+      const out = { code: 'quota', until: Math.min(...untils) };
+      if (info.good) Object.assign(out, { good: true, light: lightLeft() });
+      return out;
+    }
     return lastErr || { code: 'busy' };
   }
+  /* Còn mẫu nhẹ dùng được không (Flash-Lite trên một khoá Gemini, hoặc một khoá dịch vụ kiểu OpenAI). */
+  function lightLeft() {
+    const g = geminiKeys().filter(k => !isBad(k.id));
+    if (g.some(k => G.LIGHT.some(m => !coolOf(k.id, m) && !(modelGone.get(m) > Date.now())))) return true;
+    return openaiKeys().some(k => !isBad(k.id) && !coolOf(k.id, k.model));
+  }
+  /* Ước số lượt còn lại hôm nay của các mẫu tốt và giọng đọc (đếm trên máy này, theo nhóm hạn mức). */
+  G.budget = () => {
+    const keys = geminiKeys().filter(k => !isBad(k.id));
+    const groups = new Map();
+    keys.forEach(k => { const g = groupOf(k.id); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k); });
+    const fam = (id, vi, model) => {
+      const lim = limitOf(model); let left = 0, used = 0;
+      groups.forEach(ks => {
+        const u = ks.reduce((n, k) => n + usedToday(k.id, model), 0);
+        const out = ks.some(k => { const c = coolOf(k.id, model); return c && c.kind === 'day'; });
+        used += u; left += out ? 0 : Math.max(0, lim - u);
+      });
+      return { id, vi, model, per: lim, limit: lim * groups.size, used, left };
+    };
+    const shared = [...groups.values()].filter(ks => ks.length > 1).map(ks => ({ ids: ks.map(k => k.id), labels: ks.map(k => k.label), sure: ks.every(k => !!projOf(k.id)) }));
+    return {
+      keys: keys.length, groups: groups.size, shared, reset: G.nextQuotaReset(),
+      fams: [fam('hydrogen', 'Gemini 4 Hydrogen', G.GOOD[0]), fam('flash', 'Gemini 3.8 Flash', G.GOOD[1]), fam('tts', 'Giọng đọc', G.TTS_MODELS[0])]
+    };
+  };
+
+  /* Chờ (có thể bấm Dừng). */
+  const wait = (ms, signal) => new Promise((res, rej) => {
+    if (signal && signal.aborted) return rej({ code: 'cancelled' });
+    const t = setTimeout(() => { if (signal) signal.removeEventListener('abort', ab); res(); }, ms);
+    const ab = () => { clearTimeout(t); rej({ code: 'cancelled' }); };
+    if (signal) signal.addEventListener('abort', ab, { once: true });
+  });
 
   /* Gọi chữ, tự xoay khoá.
-     THỨ TỰ: mẫu tốt nhất trước, thử trên MỌI khoá Gemini, rồi mới hạ mẫu.
-     Lý do: hạn mức miễn phí tính riêng theo (dự án Google × mẫu), nên khoá thứ hai thường vẫn còn lượt cho mẫu tốt;
-     đề và chấm bài từ mẫu tốt quan trọng với việc học hơn là giữ lượt của khoá đầu.
-     Khi mọi khoá Gemini đều hết lượt/sai → thử các khoá dịch vụ kiểu OpenAI (nếu có).
+     opts.task: tên việc (G.TASKS). Việc chính chỉ dùng mẫu TỐT: mẫu tốt nhất thử trên MỌI khoá Gemini trước, rồi mới tới
+     mẫu tốt thứ hai. Mẫu nhẹ (Flash-Lite, dịch vụ kiểu OpenAI) chỉ khi opts.light (Minh tự chọn) hoặc việc phụ.
+     Lý do: hạn mức tính theo (dự án Google × mẫu), nên khoá khác thường vẫn còn lượt cho mẫu tốt; đề và chấm bài từ mẫu tốt
+     quan trọng với việc học hơn là giữ lượt của khoá đầu.
+     Hết lượt THEO PHÚT (≤ 65 giây nữa có lượt) → đợi rồi thử lại, không hạ mẫu (opts.onWait(ms) để báo trên màn).
      only: chỉ dùng các khoá này (Thử từng khoá); record=false: khoá chưa lưu, không ghi trạng thái. */
   async function generate(prompt, opts = {}) {
-    const { only, record = true } = opts;
+    const { only, record = true, signal } = opts;
+    const core = G.isCore(opts.task);
+    const light = !!opts.light || !core;
     G.usage.calls++;
-    const keys = only || geminiKeys().concat(openaiKeys());
-    const gks = keys.filter(k => k.provider === 'gemini');
-    const oks = keys.filter(k => k.provider === 'openai');
-    const models = modelOrder();
+    const all = only || geminiKeys().concat(openaiKeys());
+    const gks = all.filter(k => k.provider === 'gemini');
+    /* Dịch vụ kiểu OpenAI (mẫu miễn phí, kém Gemini) cũng là "mẫu nhẹ". */
+    const oks = all.filter(k => k.provider === 'openai' && (light || only));
+    const keys = gks.concat(oks);
+    const models = modelsFor(opts.task, light);
     const call = Object.assign({}, opts, { prompt });
     let lastErr = null;
     const skipKey = new Set();
-    for (const model of models) {
-      for (const k of gks) {
-        if (skipKey.has(k.id) || (record && (isBad(k.id) || coolOf(k.id, model)))) continue;
+    const pass = async () => {
+      lastErr = null;
+      for (const model of models) {
+        for (const k of gks) {
+          if (skipKey.has(k.id) || (record && (isBad(k.id) || coolOf(k.id, model)))) continue;
+          try {
+            const text = await geminiOnce(k, model, call);
+            G.lastModel = model; G.lastKey = k.label || ''; G.lastProvider = 'gemini'; G.lastTask = opts.task || 'core';
+            if (record) { bumpUse(k.id, 'text', model); checkSplit(k.id, model); }
+            return text;
+          } catch (e) {
+            lastErr = e;
+            const act = record ? absorb(k, model, e) : (e.code === 'quota' || e.code === 'model' || e.code === 'busy' || e.code === 'bad_request' ? 'next-model' : 'throw');
+            if (act === 'throw') throw e;
+            if (!record && (e.code === 'bad_key' || e.code === 'denied')) throw e;
+            if (e.code === 'bad_key' || e.code === 'denied') skipKey.add(k.id);
+            if (act === 'next-model') break;
+          }
+        }
+      }
+      for (const k of oks) {
+        if (record && (isBad(k.id) || coolOf(k.id, k.model))) continue;
         try {
-          const text = await geminiOnce(k, model, call);
-          G.lastModel = model; G.lastKey = k.label || ''; G.lastProvider = 'gemini';
-          if (record) bumpUse(k.id, 'text');
+          const text = await openaiOnce(k, call);
+          G.lastModel = k.model; G.lastKey = k.label || ''; G.lastProvider = 'openai'; G.lastTask = opts.task || 'core';
+          if (record) bumpUse(k.id, 'text', k.model);
           return text;
         } catch (e) {
           lastErr = e;
-          const act = record ? absorb(k, model, e) : (e.code === 'quota' || e.code === 'model' || e.code === 'busy' || e.code === 'bad_request' ? 'next-model' : 'throw');
-          if (act === 'throw') throw e;
-          if (!record && (e.code === 'bad_key' || e.code === 'denied')) throw e;
-          if (e.code === 'bad_key' || e.code === 'denied') skipKey.add(k.id);
-          if (act === 'next-model') break;
+          if (!record) throw e;
+          if (absorb(k, k.model, e) === 'throw') throw e;
         }
       }
-    }
-    for (const k of oks) {
-      if (record && (isBad(k.id) || coolOf(k.id, k.model))) continue;
-      try {
-        const text = await openaiOnce(k, call);
-        G.lastModel = k.model; G.lastKey = k.label || ''; G.lastProvider = 'openai';
-        if (record) bumpUse(k.id, 'text');
-        return text;
-      } catch (e) {
-        lastErr = e;
-        if (!record) throw e;
-        if (absorb(k, k.model, e) === 'throw') throw e;
+      return null;
+    };
+    let waits = 0;
+    for (let round = 0; round < 6; round++) {
+      const text = await pass();
+      if (text != null) return text;
+      if (!record) throw lastErr || { code: 'busy' };
+      if (lastErr && !['quota', 'bad_key', 'denied'].includes(lastErr.code)) break;
+      const live = gks.filter(k => !isBad(k.id));
+      /* Thử lại MỘT khoá chỉ bị đánh dấu theo nhóm đoán (tối đa 1 lần/ngày/khoá/mẫu). */
+      const qd = quotaDay(); let probe = null;
+      for (const m of models) {
+        for (const k of live) {
+          const c = coolOf(k.id, m);
+          if (c && c.via && c.kind === 'day' && !projOf(k.id) && loadGroups().probe[groupOf(k.id) + '|' + m] !== qd) { probe = { k, m }; break; }
+        }
+        if (probe) break;
       }
+      if (probe) {
+        const P = loadGroups().probe; P[groupOf(probe.k.id) + '|' + probe.m] = qd;
+        Object.keys(P).forEach(x => { if (P[x] !== qd) delete P[x]; });
+        saveGroups();
+        delete st(probe.k.id).cool[probe.m]; saveState();
+        continue;
+      }
+      /* Chỉ hết lượt theo phút: đợi rồi thử lại (giữ mẫu tốt). */
+      if (core && opts.wait !== false && waits < 2) {
+        const cs = []; live.forEach(k => models.forEach(m => { const c = coolOf(k.id, m); if (c) cs.push(c); }));
+        const soon = cs.length && cs.length === live.length * models.length ? cs.reduce((a, b) => (a.until <= b.until ? a : b)) : null;
+        const ms = soon ? soon.until - Date.now() : Infinity;
+        if (soon && soon.kind === 'minute' && ms <= 65000) {
+          waits++;
+          if (opts.onWait) { try { opts.onWait(ms); } catch (e) { /* */ } }
+          await wait(Math.max(0, ms) + 300, signal);
+          continue;
+        }
+      }
+      break;
     }
-    if (!record) throw lastErr || { code: 'busy' };
-    throw finalError(keys, models, lastErr);
+    throw finalError(keys, models, lastErr, { good: core && !light });
   }
 
   G.text = (prompt, opts = {}) => generate(prompt, Object.assign({ level: opts.level || 'low' }, opts));
@@ -421,33 +638,34 @@ window.App = window.App || {};
     return v;
   };
 
-  /* Thử kết nối bằng một câu rất ngắn.
+  /* Thử kết nối bằng một câu rất ngắn — việc phụ: dùng Flash-Lite trước (không tốn lượt Hydrogen/3.8 Flash).
      G.test()          → thử như khi học (xoay khoá).
      G.test('AIza…')   → thử một khoá CHƯA lưu (không ghi trạng thái, không lưu khoá).
      G.testKey(id)     → thử đúng một khoá đã lưu (xoá trạng thái lỗi cũ trước khi thử). */
   const PING = 'Reply with exactly: OK';
   const pingOut = (text, t0) => ({ ok: true, text: String(text).trim().slice(0, 40), model: G.lastModel, key: G.lastKey, provider: G.lastProvider, ms: Date.now() - t0 });
+  const PING_OPTS = { level: 'low', temperature: 0, task: 'ping', wait: false };
   G.test = async (key) => {
     const t0 = Date.now();
     if (key != null && String(key).trim()) {
       const k = { id: null, provider: 'gemini', label: '', key: String(key).replace(/\s+/g, '') };
-      return pingOut(await generate(PING, { level: 'low', temperature: 0, only: [k], record: false }), t0);
+      return pingOut(await generate(PING, Object.assign({ only: [k], record: false }, PING_OPTS)), t0);
     }
-    return pingOut(await generate(PING, { level: 'low', temperature: 0 }), t0);
+    return pingOut(await generate(PING, PING_OPTS), t0);
   };
   /* Thử khoá kiểu OpenAI chưa lưu: { base, model, key }. */
   G.testOpenAI = async (cfg) => {
     const t0 = Date.now();
     const k = { id: null, provider: 'openai', label: '', key: String(cfg.key || '').replace(/\s+/g, ''), base: String(cfg.base || '').trim().replace(/\/+$/, ''), model: String(cfg.model || '').trim() };
     if (!/^https:\/\//i.test(k.base)) throw { code: 'bad_base' };
-    return pingOut(await generate(PING, { temperature: 0, only: [k], record: false }), t0);
+    return pingOut(await generate(PING, { temperature: 0, task: 'ping', wait: false, only: [k], record: false }), t0);
   };
   G.testKey = async (id) => {
     const k = Keys() && Keys().get(id);
     if (!k) throw { code: 'no_key' };
     clearState(id);
     const t0 = Date.now();
-    return pingOut(await generate(PING, { level: 'low', temperature: 0, only: [k] }), t0);
+    return pingOut(await generate(PING, Object.assign({ only: [k] }, PING_OPTS)), t0);
   };
 
   /* ---------- giọng đọc ---------- */
@@ -486,7 +704,7 @@ window.App = window.App || {};
             if (!part) throw { code: (c && /SAFETY|PROHIBITED/.test(c.finishReason || '')) ? 'blocked' : 'empty' };
             const out = G.decodeAudio(part.inlineData.mimeType || '', part.inlineData.data);
             out.model = m; G.lastTtsModel = m; G.lastKey = k.label || '';
-            bumpUse(k.id, 'tts');
+            bumpUse(k.id, 'tts', m); checkSplit(k.id, m);
             return out;
           } catch (e) {
             lastErr = e;
@@ -505,7 +723,10 @@ window.App = window.App || {};
 
   /* Cho test: xem/xoá trạng thái. */
   G._state = () => JSON.parse(JSON.stringify(loadState()));
-  G._resetState = () => { ST = {}; saveState(); modelGone.clear(); noThinking.clear(); };
+  G._resetState = () => { ST = {}; saveState(); modelGone.clear(); noThinking.clear(); GR = { k: {}, lim: {}, probe: {} }; saveGroups(); Object.keys(hits).forEach(m => delete hits[m]); };
+  G._groups = () => JSON.parse(JSON.stringify(loadGroups()));
+  /* Cho test: giả lập sang ngày hạn mức mới (xoá lượt đã đếm + trạng thái hết lượt, GIỮ nhóm đã biết). */
+  G._newDay = () => { const S = loadState(); Object.keys(S).forEach(id => { S[id].cool = {}; delete S[id].q; }); saveState(); loadGroups().probe = {}; saveGroups(); Object.keys(hits).forEach(m => delete hits[m]); };
 
 /* Âm thanh trả về: WAV (có đầu RIFF) hoặc PCM 16-bit thô ("audio/L16;rate=24000"). */
   G.decodeAudio = (mime, b64) => {

@@ -31,3 +31,13 @@
   .v-keys .kx-actions, .v-keys .kx-out { padding-left: 0; }
   .v-keys .kx-actions .btn { flex: 1 1 auto; }
 }
+/* Lượt AI còn hôm nay (luồng LƯỢT-AI) */
+.v-keys .kx-budget h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.v-keys .kx-meters { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 10px; }
+.v-keys .kx-meter .row { gap: 8px; margin-bottom: 4px; }
+.v-keys .kx-mnum { font-variant-numeric: tabular-nums; color: var(--muted); }
+.v-keys .kx-mnum b { color: var(--ink); }
+.v-keys .kx-meter .bar.low i { background: var(--warn); }
+.v-keys .kx-shared { background: var(--muc-2); border-radius: var(--r); padding: 8px 12px; }
+/* Hộp "Mẫu AI tốt đã hết lượt" (ai.js) */
+.ai-quota p { margin: 0 0 8px; }

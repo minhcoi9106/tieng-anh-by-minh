@@ -19,6 +19,7 @@ window.App = window.App || {};
     focus(true);
     let st = null;
     const again = {}; // số lần đã cho làm lại trong phiên (tối đa 2 lần mỗi thẻ)
+    const counted = {}; // thẻ đến hạn đã tính vào số thẻ ôn hôm nay
     const restore = it => {
       const c = it.ref && Store.card(it.ref.id);
       if (c && it._prev) { c.srs = JSON.parse(JSON.stringify(it._prev)); if (c.t === 'm') c.fixed = false; Store.putCard(c); }
@@ -33,6 +34,7 @@ window.App = window.App || {};
         D.rateCard(card, res.grade);
         Store.logAnswer(it.skill || (card.t === 'm' ? 'm' : 'w'), res.ok);
         if (o.countNew && card.t === 'v' && it._prev.st === 0) Store.logNewWords(1);
+        if (it._prev.st > 0 && !counted[card.id] && Store.logReview) { counted[card.id] = 1; Store.logReview(); }
         if (res.ok) return {};
         again[card.id] = (again[card.id] || 0) + 1;
         return again[card.id] <= 2 ? { requeue: true } : {};
@@ -60,7 +62,8 @@ window.App = window.App || {};
   };
   function defaultButtons() {
     const b = [{ label: 'Về Hôm nay', kind: 'primary', onClick: () => go('#today') }];
-    if (D.dueCards().length) b.push({ label: `Ôn tiếp (${D.dueCards().length})`, onClick: () => go('#review') });
+    const left = D.reviewPlan().cards.length;
+    if (left) b.push({ label: `Ôn tiếp (${left})`, onClick: () => go('#review') });
     if (D.newWords().length) b.push({ label: 'Học từ mới', onClick: () => go('#learn') });
     return b;
   }
@@ -79,7 +82,9 @@ window.App = window.App || {};
   V.review = {
     title: 'Ôn tập',
     render(el) {
-      const due = D.dueCards().slice(0, 40);
+      /* Theo kế hoạch hôm nay (giới hạn thẻ/ngày); đã ôn đủ mà vẫn bấm Ôn thêm thì cho thêm 20 thẻ. */
+      const plan = D.reviewPlan();
+      const due = (plan.cards.length ? plan.cards : D.reviewOrder(D.dueCards()).slice(0, 20)).slice(0, 40);
       if (!due.length) {
         focus(false);
         const nw = D.newWords().length;
@@ -176,8 +181,9 @@ window.App = window.App || {};
   async function enrichAll() {
     const pending = D.pendingWords();
     let done = 0;
-    for (let i = 0; i < pending.length; i += 12) {
-      const batch = pending.slice(i, i + 12);
+    const B = (AI && AI.WORD_BATCH) || 12; // số từ mỗi lần gọi AI (luồng LƯỢT-AI đặt)
+    for (let i = 0; i < pending.length; i += B) {
+      const batch = pending.slice(i, i + B);
       let res;
       try { res = await AI.enrichWords(batch.map(c => ({ w: c.w, hint: c.hint || '' }))); }
       catch (e) { aiFail(e, 'soạn thẻ'); break; }

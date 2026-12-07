@@ -127,31 +127,53 @@ window.App = window.App || {};
           inp.disabled = true; f.querySelector('button').disabled = true;
           const m = U.matchAnswer(given, it.a);
           if (m === 'exact') return done(box, it, { ok: true, given, grade: hinted ? 2 : 3, ms: Date.now() - t0 });
+          /* Câu viết: sai một chữ cái có thể là lỗi ngữ pháp (work/works, a/an) → để AI chấm, không coi là "gần đúng". */
+          if (it.kind === 'write') return gradeWrite(box, it, given, t0, { hinted });
           if (m === 'close') return done(box, it, { ok: true, close: true, given, grade: 2, ms: Date.now() - t0 });
-          if (it.kind === 'write') return gradeWrite(box, it, given, t0);
           done(box, it, { ok: false, given, grade: 1, ms: Date.now() - t0 });
         };
       }
     }
 
-    async function gradeWrite(box, it, given, t0) {
+    /* Chấm câu viết (luồng LƯỢT-AI). Thứ tự, để tiết kiệm lượt mà không giảm chất lượng:
+       1. khớp đáp án mẫu sau chuẩn hoá / câu AI từng chấm đúng / câu đã sửa trong Sổ lỗi / kết quả cũ y hệt → không gọi AI;
+       2. còn lại: mẫu tốt chấm ngay (Hydrogen → 3.8 Flash), không chờ gộp để Minh có phản hồi ngay;
+       3. mẫu tốt hết lượt hoặc lỗi → Minh tự chấm theo đáp án mẫu (có nút "Chấm bằng mẫu nhẹ" / "Chấm lại" nếu hợp). */
+    async function gradeWrite(box, it, given, t0, o = {}) {
       const fb = box.querySelector('[data-fb]');
+      const extra = [];
+      try { const c = it.ref && it.ref.type === 'card' && Store.card ? Store.card(it.ref.id) : null; if (c && c.fixedText) extra.push(c.fixedText); } catch (e) { /* */ }
+      const loc = AI.localGrade ? AI.localGrade(it, given, extra) : null;
+      const grade = r => (r.ok ? (r.cat === 'ok' && !o.hinted ? 3 : 2) : 1);
+      if (loc) return done(box, it, { ok: loc.ok, given, grade: grade(loc), cat: loc.cat, fixed: loc.fixed, aiWhy: loc.why, local: loc.local, ms: Date.now() - t0 });
+      let err = null;
       if (await AI.canAsk()) {
         fb.innerHTML = `<p class="muted">${U.esc(AI.name())} đang chấm câu của Minh…</p>`;
         try {
-          const prev = Store.set().tier;
-          const [r] = await AI.gradeWriting([{ vi: it.vi, a: it.a, given }]);
-          void prev;
-          return done(box, it, { ok: r.ok, given, grade: r.ok ? (r.cat === 'ok' ? 3 : 2) : 1, cat: r.cat, fixed: r.fixed, aiWhy: r.why, ms: Date.now() - t0 });
-        } catch (e) { /* chuyển sang tự chấm */ }
+          const [r] = await AI.gradeWriting([{ vi: it.vi, a: it.a, given }], { quiet: true, light: !!o.light });
+          return done(box, it, { ok: r.ok, given, grade: grade(r), cat: r.cat, fixed: r.fixed, aiWhy: r.why, light: !!o.light, ms: Date.now() - t0 });
+        } catch (e) { err = e; if (e && e.code === 'cancelled') err = null; }
       }
-      fb.innerHTML = `<div class="fb"><p>Đáp án mẫu:</p><ul class="answers">${it.a.map(x => `<li>${U.esc(x)}</li>`).join('')}</ul>
+      const G = A.Gemini;
+      let why = '', more = '';
+      if (err && err.code === 'quota' && err.good) {
+        why = `Mẫu AI tốt đã hết lượt${err.until && G ? ', có lượt mới lúc ' + G.timeVi(err.until) : ''}. App không tự chấm bằng mẫu kém hơn.`;
+        if (err.light) more = '<button class="btn ghost" data-light>Chấm bằng mẫu nhẹ</button>';
+      } else if (err && ['busy', 'network', 'timeout', 'empty', 'bad_json', 'bad_shape'].includes(err.code)) {
+        why = AI.errorVi(err);
+        more = '<button class="btn ghost" data-regrade>Chấm lại</button>';
+      } else if (err) why = AI.errorVi(err);
+      fb.innerHTML = `<div class="fb">${why ? `<p class="muted small">${U.esc(why)}</p>` : ''}<p>Đáp án mẫu:</p><ul class="answers">${it.a.map(x => `<li>${U.esc(x)}</li>`).join('')}</ul>
         <p class="muted small">So với câu của Minh: <b>${U.esc(given)}</b>. Minh tự chấm:</p>
-        <div class="row"><button class="btn" data-self="0">Mình sai</button><button class="btn primary" data-self="1">Mình đúng ý</button></div></div>`;
+        <div class="row wrap"><button class="btn" data-self="0">Mình sai</button><button class="btn primary" data-self="1">Mình đúng ý</button>${more}</div></div>`;
       fb.querySelectorAll('[data-self]').forEach(b => b.onclick = () => {
         const ok = b.dataset.self === '1';
         done(box, it, { ok, given, grade: ok ? 2 : 1, self: true, ms: Date.now() - t0 });
       });
+      const lb = fb.querySelector('[data-light]');
+      if (lb) lb.onclick = () => gradeWrite(box, it, given, t0, Object.assign({}, o, { light: true }));
+      const rb = fb.querySelector('[data-regrade]');
+      if (rb) rb.onclick = () => gradeWrite(box, it, given, t0, o);
     }
 
     function done(box, it, res) {
@@ -177,6 +199,7 @@ window.App = window.App || {};
       if (it.kind === 'write' && res.ok && res.cat === 'c' && res.fixed) lines.push(`<p>Tự nhiên hơn: <b class="ans">${U.esc(res.fixed)}</b></p>`);
       if (it.kind === 'write' && it.a.length) lines.push(`<p class="muted small">Câu mẫu: ${it.a.slice(0, 2).map(U.esc).join(' / ')}</p>`);
       if (res.aiWhy) lines.push(`<p class="why">${U.esc(res.aiWhy)}</p>`);
+      if (res.light) lines.push('<p class="muted small">Chấm bằng mẫu nhẹ (Minh đã chọn), có thể kém kỹ hơn.</p>');
       if (it.why && (!res.ok || it.kind !== 'show')) lines.push(`<p class="why">${U.esc(it.why)}</p>`);
       if (fullEn && it.showFull !== false) lines.push(`<p class="full">${U.esc(fullEn)} ${UI.sayBtn(fullEn)}</p>`);
       if (it.vi && it.kind !== 'write') lines.push(`<p class="vi">${U.esc(it.vi)}</p>`);
@@ -229,18 +252,30 @@ window.App = window.App || {};
         <button class="btn" type="submit">Hỏi</button></form><div class="answer" data-ans></div>`;
       const f = boxEl.querySelector('form'), out = boxEl.querySelector('[data-ans]');
       boxEl.querySelector('[data-qin]').focus();
-      f.onsubmit = async e => {
-        e.preventDefault();
-        const prompt = AI.explainPrompt(ctx, boxEl.querySelector('[data-qin]').value.trim());
+      /* Hỏi thêm (luồng LƯỢT-AI): mẫu tốt; câu hỏi y hệt đã hỏi thì lấy lời giải thích cũ; mẫu tốt hết lượt thì hỏi Minh. */
+      const ask = async light => {
+        const question = boxEl.querySelector('[data-qin]').value.trim();
+        const prompt = AI.explainPrompt(ctx, question);
         if (!(await AI.canAsk())) {
           out.innerHTML = `<p class="muted small">Đang dùng chế độ AI khác: bấm để sao chép câu hỏi, dán vào AI đang dùng.</p><button class="btn" data-cp>Sao chép câu hỏi</button>`;
           out.querySelector('[data-cp]').onclick = async ev => { ev.target.textContent = (await U.copy(prompt)) ? 'Đã sao chép ✓' : 'Không sao chép được'; };
           return;
         }
         out.textContent = AI.name() + ' đang trả lời…';
-        try { await AI.ask(prompt, t => { out.textContent = t; }); }
-        catch (err) { out.textContent = err && (err.code === 'rate_limited' || err.code === 'quota') ? AI.name() + ' đang hết lượt, thử lại sau.' : (AI.provider() === 'gemini' ? AI.errorVi(err) : 'Chưa hỏi được, thử lại sau.'); }
+        try {
+          const onText = t => { out.textContent = t; };
+          const onWait = ms => { out.textContent = `Mẫu tốt đang nghỉ theo phút, đợi khoảng ${Math.max(1, Math.ceil(ms / 1000))} giây…`; };
+          if (AI.explain) await AI.explain(ctx, question, onText, { light: !!light, onWait }); else await AI.ask(prompt, onText);
+        } catch (err) {
+          if (err && err.code === 'quota' && err.good) {
+            out.innerHTML = `<p class="muted small">${U.esc(AI.errorVi(err))} App không tự trả lời bằng mẫu kém hơn.</p>${err.light ? '<button class="btn ghost small" data-light>Hỏi bằng mẫu nhẹ</button>' : ''}`;
+            const lb = out.querySelector('[data-light]'); if (lb) lb.onclick = () => ask(true);
+            return;
+          }
+          out.textContent = err && (err.code === 'rate_limited' || err.code === 'quota') ? AI.name() + ' đang hết lượt, thử lại sau.' : (AI.provider() === 'gemini' ? AI.errorVi(err) : 'Chưa hỏi được, thử lại sau.');
+        }
       };
+      f.onsubmit = e => { e.preventDefault(); ask(false); };
     }
 
     function flagModal(it) {

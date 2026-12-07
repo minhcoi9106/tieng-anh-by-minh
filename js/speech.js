@@ -389,7 +389,8 @@ window.App = window.App || {};
         else if (e && e.code) { U.toast('Chưa đọc được: ' + e.code, 'warn'); return; }
       }
     }
-    if (Sp.isGemini()) {
+    /* opts.device: dùng giọng của máy, không tốn lượt đọc Gemini (bài kiểm tra trình độ). */
+    if (Sp.isGemini() && !opts.device) {
       const tok = ++playTok; stopAll();
       const hit = findLine(text);
       if (hit) {

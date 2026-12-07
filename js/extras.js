@@ -66,10 +66,12 @@ window.App = window.App || {};
   /* Mọi chỗ dùng D.streak (Hôm nay, Tiến độ, báo cáo file 02) dùng cách tính mềm. */
   if (D) D.streak = () => X.streak().n;
 
-  let logsTried = false;
+  /* Nạp nhật ký các tháng cũ một lần cho MỖI lần tải dữ liệu (tải lại khi quay lại app thì thử lại),
+     nếu không chuỗi ngày học chỉ đếm được từ đầu tháng trước. */
+  let logsTried = null;
   X.ensureLogs = async () => {
-    if (logsTried) return false;
-    logsTried = true;
+    if (logsTried === Store.S) return false;
+    logsTried = Store.S;
     const P = Store.P();
     if (!(P.logMonths || []).some(m => !Store.S.logs[m])) return false;
     try { await Store.loadLogs(); return true; } catch (e) { return false; }

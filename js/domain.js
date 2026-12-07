@@ -167,6 +167,36 @@ window.App = window.App || {};
   };
   D.noteAI = note => { const P = Store.P(); P.aiNotes = (P.aiNotes || []).concat([note]).slice(-20); Store.saveProfile(); };
 
+  /* ---------------- Kế hoạch ôn mỗi ngày ---------------- */
+  /* Ôn tối đa bao nhiêu thẻ mỗi ngày (Cài đặt; mặc định 150, 0 = không giới hạn). Nghỉ lâu quay lại có cả trăm
+     thẻ đến hạn: app chỉ đưa phần của hôm nay, phần còn lại tự chia dần cho các ngày sau. */
+  D.reviewCap = () => { const v = Store.set().reviewPerDay; return v == null || v === '' ? 150 : Math.max(0, Math.round(+v) || 0); };
+  D.reviewedToday = () => (Store.allDays()[U.dayKey()] || {}).rv || 0;
+  /* Số ngày từ lần học gần nhất trước hôm nay (1 = hôm qua có học, 0 = chưa từng học). */
+  D.daysAway = (today = U.dayKey()) => {
+    const days = Store.allDays();
+    const keys = Object.keys(days).filter(k => k < today && D.studied(k)).sort();
+    if (keys.length) return U.daysBetween(keys[keys.length - 1], today);
+    const older = (Store.P().logMonths || []).filter(m => m < today.slice(0, 7) && !Store.S.logs[m]);
+    if (older.length) return U.daysBetween((Object.keys(Store.S.logs).sort()[0] || today.slice(0, 7)) + '-01', today);
+    return 0;
+  };
+  /* Khi thẻ tồn nhiều hơn sức ôn: thẻ đang học dở trước, rồi thẻ còn nhớ khá (cứu được nhiều nhất, ít sai đỡ nản). */
+  D.reviewOrder = (cards, now = Date.now()) => cards.slice().sort((a, b) => {
+    const la = a.srs.st === 2 ? 1 : 0, lb = b.srs.st === 2 ? 1 : 0;
+    return la !== lb ? la - lb : SRS.recall(b.srs, now) - SRS.recall(a.srs, now);
+  });
+  D.reviewPlan = (now = Date.now()) => {
+    const due = D.dueCards(now), cap = D.reviewCap(), done = D.reviewedToday();
+    const room = cap ? Math.max(0, cap - done) : due.length;
+    const cards = due.length > room ? D.reviewOrder(due, now).slice(0, room) : due;
+    return {
+      due: due.length, cards, left: due.length - cards.length, cap, done, back: D.daysAway(U.dayKey(new Date(now))),
+      /* Thẻ tồn hơn 1,5 ngày ôn: tạm dừng từ mới (mỗi từ mới kéo theo nhiều lượt ôn sau này). */
+      pauseNew: cap > 0 && due.length + done > cap * 1.5
+    };
+  };
+
   /* ---------------- Chuỗi ngày học ---------------- */
   D.studied = day => { const d = Store.allDays()[day]; return !!d && (d.n >= 5 || d.s >= 300); };
   D.streak = () => {

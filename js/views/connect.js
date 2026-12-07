@@ -31,8 +31,8 @@ window.App = window.App || {};
     const s = G.keyStatus(k.id) || { state: 'ready' };
     if (s.state === 'off') return '<span class="kx-st off">Tắt</span>';
     if (s.state === 'bad') return `<span class="kx-st bad">${s.bad && s.bad.code === 'denied' ? 'Bị chặn' : 'Sai khoá'}</span>`;
-    if (s.state === 'cool') return `<span class="kx-st cool">Hết lượt tới ${U.esc(G.timeVi(s.until))}</span>`;
-    const main = s.mainUntil ? ` <span class="muted small">(${U.esc(k.provider === 'gemini' ? modelName(G.model()) : 'mẫu này')} hết lượt tới ${U.esc(G.timeVi(s.mainUntil))}, đang dùng mẫu khác)</span>` : '';
+    if (s.state === 'cool') return `<span class="kx-st cool">Hết lượt ${k.provider === 'gemini' ? 'mẫu tốt ' : ''}tới ${U.esc(G.timeVi(s.until))}</span>`;
+    const main = s.mainUntil ? ` <span class="muted small">(${U.esc(k.provider === 'gemini' ? modelName(s.mainModel || G.model()) : 'mẫu này')} hết lượt tới ${U.esc(G.timeVi(s.mainUntil))}${s.via ? ', chung hạn mức với khoá khác' : ''}, đang dùng mẫu tốt còn lại)</span>` : '';
     return `<span class="kx-st ok">Sẵn sàng</span>${main}`;
   }
   function useLine(k) {
@@ -65,6 +65,34 @@ window.App = window.App || {};
     </li>`;
   }
 
+  /* Lượt mẫu tốt + giọng đọc còn hôm nay (đếm trên máy này, theo nhóm hạn mức), giờ có lượt mới, khoá chung dự án. */
+  function budgetHTML() {
+    const G = A.Gemini;
+    if (!G.budget) return '';
+    const b = G.budget();
+    if (!b.keys) return '';
+    const rows = b.fams.map(f => {
+      const pct = f.limit ? f.left / f.limit * 100 : 0;
+      return `<li class="kx-meter" data-fam="${U.esc(f.id)}"><div class="row between"><span>${U.esc(f.vi)}</span>
+        <span class="kx-mnum"><b data-left>${f.left}</b>/<span data-limit>${f.limit}</span></span></div>${U.bar(pct, pct < 20 ? 'low' : '')}</li>`;
+    }).join('');
+    let groups;
+    if (b.shared.length) {
+      groups = b.shared.map(g => g.ids.length === b.keys
+        ? `<b>${g.ids.length} khoá này chung một hạn mức</b> (cùng một dự án Google): thêm khoá trong cùng dự án không có thêm lượt.`
+        : `<b>${U.esc(g.labels.join(', '))} chung một hạn mức</b> (cùng một dự án Google).`).join(' ');
+      if (b.groups > 1) groups += ` Tính ra có ${b.groups} hạn mức riêng.`;
+    } else if (b.keys > 1) groups = `Chưa thấy khoá nào chung dự án: đang tính mỗi khoá một hạn mức riêng. App tự nhận ra khi một khoá hết lượt.`;
+    else groups = '';
+    return `<div class="card kx-budget" data-budget>
+      <h2>Lượt AI còn hôm nay <span class="muted small">(ước tính trên máy này)</span></h2>
+      <ul class="kx-meters">${rows}</ul>
+      <p class="small">Lượt mới lúc <b data-reset>${U.esc(G.timeVi(b.reset).split(' ')[0])}</b> (giờ Việt Nam).</p>
+      ${groups ? `<p class="small kx-shared" data-shared>${groups}</p>` : ''}
+      <p class="muted small">Ra đề, soạn bài nghe, chấm câu viết, giải thích và soạn thẻ từ chỉ dùng hai mẫu tốt (Hydrogen trước, rồi 3.8 Flash). Mẫu nhẹ Flash-Lite chỉ dùng để thử khoá, hoặc khi Minh tự chọn lúc mẫu tốt hết lượt. Câu viết khớp đáp án mẫu được chấm ngay, không tốn lượt.</p>
+    </div>`;
+  }
+
   A.Views.connect = {
     title: 'Khoá AI',
     render(el) {
@@ -73,7 +101,7 @@ window.App = window.App || {};
       const keys = KS.list();
       const has = keys.length > 0;
       const nG = KS.count('gemini');
-      const cur = G.model();
+      const cur = (G.GOOD || []).includes(G.model()) ? G.model() : (G.GOOD || [G.model()])[0];
       const cloud = KS.where() !== 'local';
       const signedIn = !!(A.Cloud && typeof A.Cloud.user === 'function' && A.Cloud.user());
 
@@ -88,13 +116,14 @@ window.App = window.App || {};
           : '<p><b>Chưa có khoá AI nào.</b> Làm theo các bước dưới đây, mất khoảng 2 phút.</p>'}
           <p class="cn-out" data-out aria-live="polite"></p>
         </div>
+        ${nG ? budgetHTML() : ''}
 
         <section class="section card"><h2>${nG ? 'Thêm khoá Gemini khác' : 'Lấy khoá Gemini (miễn phí)'}</h2>
-          ${nG ? `<p class="kx-tip"><b>Mẹo có thêm lượt:</b> mỗi tài khoản Google tạo được khoá riêng. Lượt miễn phí tính theo từng <b>dự án</b> (project), nên khoá mới nên lấy từ <b>một tài khoản Google khác</b> (hoặc một dự án mới). Hai khoá trong cùng một dự án dùng chung lượt nên không giúp gì. Có 2–3 khoá thì ít khi hết lượt.</p>` : ''}
+          ${nG ? `<p class="kx-tip"><b>Lưu ý:</b> lượt miễn phí tính theo từng <b>dự án</b> (project) của Google, không theo khoá. Hai khoá trong cùng một dự án dùng chung lượt, nên thêm khoá cùng dự án không có thêm lượt. App tự nhận ra khoá chung dự án và báo ở ô "Lượt AI còn hôm nay".</p>` : ''}
           <ol class="steps cn-steps">
             <li><p>Bấm nút dưới đây. Trang <b>Google AI Studio</b> mở ra ở thẻ mới.</p>
               <a class="btn primary" href="${KEY_URL}" target="_blank" rel="noopener">Mở trang lấy khoá</a></li>
-            <li><p>Đăng nhập bằng tài khoản Google của bạn${nG ? ' (nên là tài khoản khác với khoá đã có)' : ' (tài khoản Gmail đang dùng)'}.</p></li>
+            <li><p>Đăng nhập bằng tài khoản Google của bạn (tài khoản Gmail đang dùng).</p></li>
             <li><p>Lần đầu vào, Google hỏi đồng ý điều khoản: tích vào ô đồng ý rồi bấm <b>Continue</b> (Tiếp tục). Lần sau sẽ không hỏi nữa.</p></li>
             <li><p>Bấm nút <b>Create API key</b> (Tạo khoá API). Nếu trang hỏi chọn dự án (project), chọn dự án có sẵn, hoặc bấm tạo dự án mới, rồi bấm tạo khoá.</p></li>
             <li><p>Khoá hiện ra là một dãy chữ và số dài, thường bắt đầu bằng <b>AIza</b> hoặc <b>AQ.</b> Bấm nút sao chép (Copy) ngay cạnh khoá.</p></li>
@@ -111,8 +140,8 @@ window.App = window.App || {};
         </section>
 
         <section class="section card"><details class="kx-more" ${KS.count('openai') ? 'open' : ''}>
-          <summary><b>Dịch vụ AI khác (thử nghiệm)</b> <span class="muted small">· dùng khi mọi khoá Gemini đều hết lượt</span></summary>
-          <p class="small">Khi tất cả khoá Gemini hết lượt, app thử dịch vụ này để <b>ra đề và chấm bài</b> (không đọc bài nghe được). Hiện chỉ <b>OpenRouter</b> cho gọi thẳng từ trình duyệt; gói miễn phí khoảng 50 lần mỗi ngày, 20 lần mỗi phút, chỉ dùng các mẫu có chữ <b>:free</b>. Chất lượng mẫu miễn phí thường kém Gemini.</p>
+          <summary><b>Dịch vụ AI khác (thử nghiệm)</b> <span class="muted small">· chỉ dùng khi Minh chọn mẫu nhẹ</span></summary>
+          <p class="small">Đây là <b>mẫu nhẹ</b>: khi hai mẫu Gemini tốt hết lượt, app hỏi Minh trước; Minh chọn "Dùng mẫu nhẹ cho lần này" thì app mới dùng dịch vụ này (cùng Flash-Lite) để <b>ra đề và chấm bài</b> (không đọc bài nghe được). Hiện chỉ <b>OpenRouter</b> cho gọi thẳng từ trình duyệt; gói miễn phí khoảng 50 lần mỗi ngày, 20 lần mỗi phút, chỉ dùng các mẫu có chữ <b>:free</b>. Chất lượng mẫu miễn phí thường kém Gemini.</p>
           <ol class="steps small">
             <li>Vào <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>, đăng nhập, bấm <b>Create Key</b>, sao chép khoá (bắt đầu bằng sk-or-).</li>
             <li>Mở <a href="${OR_MODELS_URL}" target="_blank" rel="noopener">danh sách mẫu miễn phí</a>, chọn một mẫu, sao chép tên mẫu (có đuôi <b>:free</b>).</li>
@@ -140,12 +169,12 @@ window.App = window.App || {};
           ${nG ? '<button class="btn danger small" data-del>Xoá mọi khoá Gemini</button>' : ''}
         </section>
 
-        <section class="section card"><h2>Mẫu Gemini dùng để ra đề</h2>
+        <section class="section card"><h2>Mẫu Gemini cho bài học</h2>
           <div class="cn-models" role="radiogroup" aria-label="Mẫu Gemini">
-            ${G.MODELS.map(m => `<label class="cn-model"><input type="radio" name="cn-model" value="${U.esc(m.id)}" ${m.id === cur ? 'checked' : ''}>
+            ${G.MODELS.filter(m => (G.GOOD || []).includes(m.id)).map(m => `<label class="cn-model"><input type="radio" name="cn-model" value="${U.esc(m.id)}" ${m.id === cur ? 'checked' : ''}>
               <span><b>${U.esc(m.vi)}</b><span class="muted small"> · ${U.esc(m.note)}</span></span></label>`).join('')}
           </div>
-          <p class="muted small">App thử mẫu đang chọn trên mọi khoá trước. Khi mẫu này hết lượt ở mọi khoá, app tự chuyển sang mẫu khác trong danh sách. Lượt theo ngày được đặt lại lúc ${U.esc(G.timeVi(G.nextQuotaReset()).split(' ')[0])} hằng ngày (giờ Việt Nam).</p>
+          <p class="muted small">App dùng mẫu đang chọn trên mọi khoá trước, hết lượt thì chuyển sang mẫu tốt còn lại. Khi cả hai hết lượt, app hỏi Minh (ôn tập không cần AI, dùng mẫu nhẹ cho lần đó, hoặc chờ), không tự đổi sang mẫu nhẹ. Lượt theo ngày được đặt lại lúc ${U.esc(G.timeVi(G.nextQuotaReset()).split(' ')[0])} hằng ngày (giờ Việt Nam).</p>
         </section>
 
         <section class="section card tint"><h2>Tiến độ của bạn nằm ở đâu?</h2>
@@ -178,7 +207,8 @@ window.App = window.App || {};
         const hint = HINT[e && e.code] || '';
         box.textContent = G.errorVi(e) + (hint ? ' ' + hint : '');
       };
-      const okHtml = r => `Đã kết nối! ${U.esc(r.provider === 'openai' ? r.model : modelName(r.model))}${r.key ? ' (' + U.esc(r.key) + ')' : ''} trả lời sau ${secs(r.ms)} giây. <a class="btn primary small" href="#today">Bắt đầu học</a>`;
+      const lightNote = r => (r.provider === 'gemini' && (G.LIGHT || []).includes(r.model) ? ' <span class="muted small">(Thử bằng mẫu nhẹ để không tốn lượt Hydrogen. Bài học vẫn dùng mẫu tốt.)</span>' : '');
+      const okHtml = r => `Đã kết nối! ${U.esc(r.provider === 'openai' ? r.model : modelName(r.model))}${r.key ? ' (' + U.esc(r.key) + ')' : ''} trả lời sau ${secs(r.ms)} giây.${lightNote(r)} <a class="btn primary small" href="#today">Bắt đầu học</a>`;
 
       /* ----- thêm khoá Gemini ----- */
       const saveKey = async e => {
@@ -204,7 +234,7 @@ window.App = window.App || {};
         try { saved = KS.add({ provider: 'gemini', key: k, label: labelIn.value }); }
         catch (e3) { showErr(e3, err); return; }
         G.resetKey(saved.id);
-        if (r && !had) G.countUse(saved.id, 'text');
+        if (r && !had) G.countUse(saved.id, 'text', r.model);
         const msg = x ? (() => { showErr(x, err); return err.textContent; })() : '';
         rerender();
         const o = el.querySelector('[data-out]');
@@ -259,7 +289,7 @@ window.App = window.App || {};
           try {
             const r = await G.testKey(id);
             rerender();
-            say(`Khoá dùng tốt: ${U.esc(r.provider === 'openai' ? r.model : modelName(r.model))} trả lời sau ${secs(r.ms)} giây.`, 'ok');
+            say(`Khoá dùng tốt: ${U.esc(r.provider === 'openai' ? r.model : modelName(r.model))} trả lời sau ${secs(r.ms)} giây.${lightNote(r)}`, 'ok');
           } catch (e) {
             rerender();
             const hint = e && (e.code === 'bad_key' || e.code === 'denied') ? ' Kiểm tra lại khoá trên trang lấy khoá, hoặc xoá khoá này và thêm khoá mới.' : '';
@@ -294,7 +324,7 @@ window.App = window.App || {};
         }
         const saved = KS.add({ provider: 'openai', base: cfg.base, model: cfg.model, key: cfg.key, label: cfg.label || (/openrouter\.ai/i.test(cfg.base) ? 'OpenRouter' : 'Dịch vụ khác') });
         G.resetKey(saved.id);
-        if (r && !saved.dup) G.countUse(saved.id, 'text');
+        if (r && !saved.dup) G.countUse(saved.id, 'text', r.model);
         rerender();
         const o = el.querySelector('[data-out]');
         if (r) { o.className = 'cn-out ok'; o.innerHTML = okHtml(r); }
