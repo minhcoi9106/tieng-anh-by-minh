@@ -352,11 +352,21 @@ ${JSON_ONLY} Shape: {"words":[{...}, ...]} in the same order as the list.`;
       }
     });
   };
+  /* Gửi CẢ danh sách từ đã có (trước chỉ gửi 400 từ gần nhất: sau vài tháng có hàng nghìn từ, AI gợi ý lại từ cũ, phí lượt).
+     ~4.000 từ ≈ 10 nghìn token, vẫn nằm trong giới hạn miễn phí (lượt tính theo số lần gọi, không theo độ dài).
+     Khi đã có nhiều từ: xin thêm vài từ dự phòng, lọc từ đã có ngay trên máy, giữ đúng n từ mới. */
+  AI.KNOWN_MAX = 8000;
   AI.suggestWords = async (topic, n, known) => {
+    const seen = new Set(), list = [];
+    for (let i = (known || []).length - 1; i >= 0; i--) {
+      const w = String(known[i] || '').trim().toLowerCase();
+      if (w && !seen.has(w)) { seen.add(w); list.push(w); }
+    }
+    const extra = list.length > 200 ? Math.min(4, Math.ceil(n / 3)) : 0;
     const prompt = `${AI.context()}
 
-TASK: Suggest ${n} useful new English words or short phrases about "${topic.en}" for this learner. Prefer high-frequency words that also appear in TOEIC and daily work. Mix nouns, verbs and adjectives.
-Do NOT suggest any of these known words: ${known.slice(-400).join(', ') || '(none)'}.
+TASK: Suggest ${n + extra} useful new English words or short phrases about "${topic.en}" for this learner. Prefer high-frequency words that also appear in TOEIC and daily work. Mix nouns, verbs and adjectives.
+The learner already has these ${list.length} words. Do NOT suggest any of them, nor another form of them (plural, -s, -ed, -ing): ${list.slice(0, AI.KNOWN_MAX).join(', ') || '(none)'}.
 
 ${WORD_SPEC}
 
@@ -367,7 +377,10 @@ ${JSON_ONLY} Shape: {"words":[{...}, ...]}`;
         const arr = raw && (raw.words || raw);
         if (!Array.isArray(arr)) return { ok: false, err: 'không có danh sách từ (words)' };
         const out = arr.map(cleanWord).filter(Boolean);
-        return out.length >= 3 ? { ok: true, data: out } : { ok: false, err: 'quá ít từ hợp lệ' };
+        if (out.length < 3) return { ok: false, err: 'quá ít từ hợp lệ' };
+        /* Từ đã có thì bỏ ở đây (không bắt AI làm lại, khỏi tốn thêm lượt). */
+        const fresh = out.filter((w, i, a) => !seen.has(w.w.toLowerCase()) && a.findIndex(x => x.w.toLowerCase() === w.w.toLowerCase()) === i);
+        return { ok: true, data: fresh.slice(0, n) };
       }
     });
   };
